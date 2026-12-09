@@ -111,7 +111,7 @@ cmd_up() {
         --privileged --cgroupns=private --device /dev/fuse \
         --security-opt seccomp=unconfined --security-opt label=disable \
         --tmpfs /run --tmpfs /tmp \
-        -p "${SSH_PORT}:22" \
+        -p "127.0.0.1:${SSH_PORT}:22" \
         "$IMAGE" /usr/sbin/init >/dev/null
 
     wait_ready

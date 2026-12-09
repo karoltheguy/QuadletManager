@@ -13,7 +13,7 @@ services:
     volumes:
       - /sys/fs/cgroup:/sys/fs/cgroup:ro
     ports:
-      - "2222:22"
+      - "127.0.0.1:2222:22"
     command: /lib/systemd/systemd
 
   # A real Podman 5 host, for the `podman` suite. Behind a profile so the
@@ -43,7 +43,7 @@ services:
       - /run
       - /tmp
     ports:
-      - "2223:22"
+      - "127.0.0.1:2223:22"
 
   # The App Backend
   quadlet-manager:
