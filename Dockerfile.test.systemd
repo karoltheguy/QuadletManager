@@ -3,9 +3,11 @@ FROM docker.io/jrei/systemd-ubuntu:22.04
 # Install SSH server and sudo
 RUN apt-get update && apt-get install -y openssh-server sudo && rm -rf /var/lib/apt/lists/*
 
-# Create 'editor' user, set up SSH directory, and allow passwordless sudo
+# Create 'editor' user, set up SSH directory, and allow passwordless sudo.
+# '*' means no valid password while keeping the account unlocked: with
+# UsePAM no, sshd refuses even key logins for a locked ('!') account.
 RUN useradd -m -s /bin/bash editor && \
-    echo "editor:password" | chpasswd && \
+    usermod -p '*' editor && \
     usermod -aG sudo editor && \
     echo "editor ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers && \
     mkdir -p /home/editor/.ssh && \
@@ -18,5 +20,20 @@ RUN chown editor:editor /home/editor/.ssh/authorized_keys && \
     chmod 600 /home/editor/.ssh/authorized_keys
 
 # Enable SSH service and disable PAM to allow key-based auth for users without passwords
+# Key-only login (see #500). The drop-in is Included before the main config's
+# own settings and sshd keeps the first value it sees; sshd -T (8.9 has no -G) checks the result.
 RUN sed -i 's/UsePAM yes/UsePAM no/g' /etc/ssh/sshd_config && \
+    printf '%s\n' \
+        'PasswordAuthentication no' \
+        'KbdInteractiveAuthentication no' \
+    > /etc/ssh/sshd_config.d/00-quadlet-test.conf && \
+    mkdir -p /run/sshd && \
+    config="$(/usr/sbin/sshd -T 2>&1)" \
+        || { echo "sshd -T failed:"; printf '%s\n' "$config"; exit 1; } && \
+    effective="$(printf '%s\n' "$config" \
+        | grep -iE '^(passwordauthentication|kbdinteractiveauthentication) ' || true)" && \
+    { printf '%s\n' "$effective" | grep -qx 'passwordauthentication no' \
+      && printf '%s\n' "$effective" | grep -qx 'kbdinteractiveauthentication no' \
+      || ( echo "unexpected effective sshd config:"; printf '%s\n' "$effective"; \
+           exit 1 ); } && \
     systemctl enable ssh

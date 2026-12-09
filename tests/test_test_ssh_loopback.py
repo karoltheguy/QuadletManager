@@ -41,3 +41,12 @@ def test_podman_e2e_ssh_port_binds_to_loopback():
     assert mappings, "expected an SSH -p mapping in scripts/podman-e2e.sh"
     exposed = [m for m in mappings if not m.startswith("127.0.0.1:")]
     assert not exposed, f"SSH port published on all interfaces: {exposed}"
+
+
+@pytest.mark.unit
+def test_remote_systemd_has_no_password_login():
+    dockerfile = _read("Dockerfile.test.systemd")
+    assert "chpasswd" not in dockerfile, "editor must not have a known password"
+    assert "PasswordAuthentication no" in dockerfile, (
+        "sshd must refuse password login explicitly"
+    )
