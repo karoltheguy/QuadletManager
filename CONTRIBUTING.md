@@ -11,7 +11,7 @@ anything larger, open an issue first so we don't both build the same thing.
 
 ## Getting set up
 
-**You need:** Python 3.12+, Node.js 20+, and a container engine (Docker or
+**You need:** Python 3.12+, Node.js 26+, and a container engine (Docker or
 Podman with `docker compose` available) for the integration and browser tests.
 
 ```bash
