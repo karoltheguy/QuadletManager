@@ -11,7 +11,7 @@
 # else the tests check. This stage's xterm cp commands also run and land
 # in /build/static, but that copy of /build/static is discarded entirely --
 # only /build/static/vendor is copied out into the runtime stage below.
-FROM node:20-slim AS assets
+FROM node:26-slim AS assets
 WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm run copy-assets
