@@ -936,7 +936,7 @@ systemctl --user daemon-reload
 systemctl --user start quadletmanager
 ```
 
-**Dockerfile** ([`Dockerfile`](Dockerfile)): Multi-stage build. A `node:20-slim` **assets** stage runs `npm ci` to build the vendored frontend assets, stage 1 (`python:3.12-slim`) installs Python dependencies, and the runtime stage copies only the app code, the installed packages, and the built assets.
+**Dockerfile** ([`Dockerfile`](Dockerfile)): Multi-stage build. A `node:20-slim` **assets** stage runs `npm ci` to build the vendored frontend assets, stage 1 (`python:3.15-slim`) installs Python dependencies, and the runtime stage copies only the app code, the installed packages, and the built assets.
 
 ### Vendored Frontend Assets
 
