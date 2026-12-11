@@ -17,7 +17,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm run copy-assets
 
 # Stage 1: Install dependencies
-FROM python:3.12-slim AS builder
+FROM python:3.15-slim AS builder
 
 WORKDIR /build
 
@@ -30,7 +30,7 @@ RUN pip install --no-cache-dir --prefix=/install \
         --only-binary :all: --require-hashes -r requirements.txt
 
 # Stage 2: Runtime image
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 WORKDIR /app
 

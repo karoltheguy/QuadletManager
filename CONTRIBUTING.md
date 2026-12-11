@@ -11,7 +11,7 @@ anything larger, open an issue first so we don't both build the same thing.
 
 ## Getting set up
 
-**You need:** Python 3.12+, Node.js 20+, and a container engine (Docker or
+**You need:** Python 3.15+, Node.js 20+, and a container engine (Docker or
 Podman with `docker compose` available) for the integration and browser tests.
 
 ```bash
@@ -51,7 +51,7 @@ pip-compile --generate-hashes --allow-unsafe --strip-extras \
     -c requirements.txt --output-file requirements-test.txt requirements-test.in
 ```
 
-Compile on Linux with Python 3.12, matching CI and the container image. The
+Compile on Linux with Python 3.15, matching CI and the container image. The
 locks carry no environment markers, so a lock generated elsewhere will pin the
 wrong platform's wheels. (This is why `start.bat` installs from
 `requirements.in` instead: no Windows wheel exists for the `uvloop` the Linux
