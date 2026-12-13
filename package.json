@@ -2,7 +2,7 @@
   "name": "quadlet-manager",
   "private": true,
   "dependencies": {
-    "chart.js": "4.6.2",
+    "chart.js": "4.6.3",
     "htmx.org": "2.0.11",
     "monaco-editor": "0.58.0",
     "quadlet-lint": "0.1.91",
