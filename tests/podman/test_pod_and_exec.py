@@ -25,6 +25,7 @@ from main import app
 from services.remote_fs import is_global_scope
 from services.ssh_manager import pool
 from services.systemd_manager import ROOTLESS_ENV_PREFIX, reload_and_restart, systemctl_action
+from tests.accounts import create_user, query
 from tests.podman.conftest import install_fixture, wait_for_active_state
 
 pytestmark = pytest.mark.podman
@@ -64,7 +65,10 @@ def _editor_client() -> TestClient:
     session["username"] to record the container event.
     """
     client = TestClient(app)
-    cookie = api_routes._create_session_cookie("alice", "editor", is_admin=False)
+    # Called more than once per test, so the account may already exist.
+    existing = query("SELECT id FROM users WHERE username = 'alice'")
+    user_id = existing[0][0] if existing else create_user("alice", role="editor")
+    cookie = api_routes._create_session_cookie(user_id, 0)
     client.cookies.set(api_routes.COOKIE_NAME, cookie)
     return client
 

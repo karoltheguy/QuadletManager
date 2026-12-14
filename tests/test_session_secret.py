@@ -141,7 +141,7 @@ async def test_cookie_survives_restart(fresh_db, saved_routes_state):
         os.environ.pop("QUADLET_SESSION_SECRET", None)
 
         await routes.ensure_session_secret()
-        cookie = routes._create_session_cookie("alice", "user")
+        cookie = routes._create_session_cookie(7, 3)
 
         # Simulate a process restart: fresh random SESSION_SECRET/serializer,
         # as would happen at import time before ensure_session_secret runs.
@@ -152,7 +152,6 @@ async def test_cookie_survives_restart(fresh_db, saved_routes_state):
 
         data = routes._read_session_cookie(cookie)
 
-        assert data is not None
-        assert data.get("username") == "alice"
+        assert data == {"uid": 7, "sv": 3}
     finally:
         db_module.DATABASE_PATH = original_db

@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from main import app
 from core.config_loader import AppConfig
-from tests.settings_mocks import mock_login_db as _mock_login_db
+from tests.accounts import create_user, submit_login
 
 
 @pytest.fixture
@@ -25,14 +25,8 @@ def client():
 
 
 def _login_set_cookie(client, base_url="http://testserver"):
-    conn_factory, _ = _mock_login_db(is_admin=True)
-    with patch("api.routes.get_db_connection", side_effect=conn_factory):
-        response = client.post(
-            f"{base_url}/login",
-            data={"username": "someone", "password": "password123"},
-            follow_redirects=False,
-        )
-    return response.headers["set-cookie"]
+    create_user("someone")
+    return submit_login(client, "someone", base_url=base_url).headers["set-cookie"]
 
 
 @pytest.mark.unit

@@ -515,6 +515,12 @@ contained if it ever happens.
 - **Session Management**: Signed cookies using `itsdangerous.URLSafeTimedSerializer`
 - **Password Hashing**: SHA-256 (to be upgraded to bcrypt/argon2)
 - **Session Timeout**: Configurable (default: 1 hour)
+- **Session Revocation**: The cookie holds only a user id and the
+  `session_version` it was issued under. `_current_session` checks both against
+  `users` on every request and WebSocket upgrade, and takes the role and admin
+  flag from that row. A role or admin change, a password change and a logout all
+  increment the version, which ends every session of that user; deletion removes
+  the row. WebSockets that are already open are not closed.
 - **Per-Route Enforcement**: Every HTTP route under `/api` must declare an
   auth-enforcing dependency (`get_current_user_role`, `get_current_user_is_admin`,
   `get_current_user_id`, or `get_current_username`); WebSocket handlers
@@ -802,7 +808,9 @@ flowchart TD
 |--------|------|-------------|
 | GET | `/login` | Login page |
 | POST | `/login` | Submit credentials |
-| GET | `/logout` | Clear session |
+| GET | `/logout` | End all of the user's sessions |
+| GET | `/change-password` | Change password page |
+| POST | `/change-password` | Set a new password; needs the current one unless the change is forced |
 
 ### Dashboard Endpoints
 

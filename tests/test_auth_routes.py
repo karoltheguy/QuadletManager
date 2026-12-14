@@ -1,10 +1,9 @@
 import pytest
-from unittest.mock import patch, AsyncMock, MagicMock
-from contextlib import asynccontextmanager
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 from main import app
 import hashlib
-from argon2 import PasswordHasher
+from tests.accounts import create_user, query, submit_login
 
 @pytest.fixture
 def client():
@@ -14,43 +13,10 @@ def client():
             yield test_client
 
 @pytest.fixture
-def mock_db_login():
-    with patch("api.routes.get_db_connection") as mock_conn:
-        pwd_hash = PasswordHasher().hash("password123")
-        
-        class MockCursor:
-            async def __aenter__(self):
-                return self
-            async def __aexit__(self, exc_type, exc, tb):
-                pass
-            def __await__(self):
-                async def _aw():
-                    return self
-                return _aw().__await__()
-            async def fetchone(self):
-                # Return None if it's the unknown user test, else the admin user
-                return getattr(self, "return_value", (pwd_hash, "admin", 1, 0))
+def accounts(client):
+    create_user("editor", is_admin=True)
+    create_user("flagged", role="viewer", must_change_password=True)
 
-        mock_cursor = MockCursor()
-        mock_db = MagicMock()
-        
-        def _mock_execute(query, *args):
-            mock_db.last_query = query
-            mock_db.last_args = args
-            return mock_cursor
-            
-        mock_db.execute = MagicMock(side_effect=_mock_execute)
-        
-        # Add commit as AsyncMock since it's awaited
-        mock_db.commit = AsyncMock()
-
-        @asynccontextmanager
-        async def _mock_conn():
-            yield mock_db
-
-        mock_conn.side_effect = _mock_conn
-        mock_cursor.mock_db = mock_db
-        yield mock_cursor
 
 @pytest.mark.unit
 def test_login_page_unauthenticated(client):
@@ -59,29 +25,28 @@ def test_login_page_unauthenticated(client):
     assert "Login" in response.text
 
 @pytest.mark.unit
-def test_login_submit_success(client, mock_db_login):
-    response = client.post("/login", data={"username": "admin", "password": "password123"}, follow_redirects=False)
+def test_login_submit_success(client, accounts):
+    response = client.post("/login", data={"username": "editor", "password": "password123"}, follow_redirects=False)
     assert response.status_code == 303
     assert response.headers["location"] == "/"
     assert "qm_session" in response.cookies
 
 @pytest.mark.unit
-def test_login_submit_invalid_password(client, mock_db_login):
-    response = client.post("/login", data={"username": "admin", "password": "wrong_password"}, follow_redirects=False)
+def test_login_submit_invalid_password(client, accounts):
+    response = client.post("/login", data={"username": "editor", "password": "wrong_password"}, follow_redirects=False)
     assert response.status_code == 401
     assert "Invalid username or password" in response.text
 
 @pytest.mark.unit
-def test_login_submit_unknown_user(client, mock_db_login):
-    mock_db_login.return_value = None
+def test_login_submit_unknown_user(client, accounts):
     response = client.post("/login", data={"username": "unknown", "password": "password123"}, follow_redirects=False)
     assert response.status_code == 401
     assert "Invalid username or password" in response.text
 
 @pytest.mark.unit
-def test_logout(client, mock_db_login):
+def test_logout(client, accounts):
     # Get cookie
-    response = client.post("/login", data={"username": "admin", "password": "password123"}, follow_redirects=False)
+    response = client.post("/login", data={"username": "editor", "password": "password123"}, follow_redirects=False)
     cookie = response.cookies["qm_session"]
     
     # Logout
@@ -96,8 +61,8 @@ def test_access_dashboard_unauthenticated(client):
     assert response.headers["location"] == "/login"
 
 @pytest.mark.unit
-def test_login_page_redirects_when_authenticated(client, mock_db_login):
-    response = client.post("/login", data={"username": "admin", "password": "password123"}, follow_redirects=False)
+def test_login_page_redirects_when_authenticated(client, accounts):
+    response = client.post("/login", data={"username": "editor", "password": "password123"}, follow_redirects=False)
     cookie = response.cookies["qm_session"]
     
     # Try accessing /login again
@@ -116,58 +81,23 @@ def test_invalid_session_cookie(client):
 def test_login_rejects_legacy_sha256_hash(client):
     # A user row still holding a legacy SHA256 hash (pre-Argon2 migration) must be
     # rejected, not silently upgraded — the SHA256 fallback has been removed.
-    with patch("api.routes.get_db_connection") as mock_conn:
-        pwd_hash = hashlib.sha256(b"password123").hexdigest()
+    create_user("legacy", password_hash=hashlib.sha256(b"password123").hexdigest())
 
-        class MockCursor:
-            async def __aenter__(self):
-                return self
-            async def __aexit__(self, exc_type, exc, tb):
-                pass
-            def __await__(self):
-                async def _aw():
-                    return self
-                return _aw().__await__()
-            async def fetchone(self):
-                return (pwd_hash, "admin", 1, 0)
-
-        mock_cursor = MockCursor()
-        mock_db = MagicMock()
-
-        def _mock_execute(query, *args):
-            mock_db.last_query = query
-            mock_db.last_args = args
-            return mock_cursor
-
-        mock_db.execute = MagicMock(side_effect=_mock_execute)
-        mock_db.commit = AsyncMock()
-
-        @asynccontextmanager
-        async def _mock_conn():
-            yield mock_db
-
-        mock_conn.side_effect = _mock_conn
-
-        response = client.post("/login", data={"username": "admin", "password": "password123"}, follow_redirects=False)
-        assert response.status_code == 401
-        assert "Invalid username or password" in response.text
+    response = client.post("/login", data={"username": "legacy", "password": "password123"}, follow_redirects=False)
+    assert response.status_code == 401
+    assert "Invalid username or password" in response.text
 
 @pytest.mark.unit
-def test_login_submit_redirects_to_change_password_when_flagged(client, mock_db_login):
-    pwd_hash = PasswordHasher().hash("password123")
-    mock_db_login.return_value = (pwd_hash, "viewer", 0, 1)
-    response = client.post("/login", data={"username": "viewer", "password": "password123"}, follow_redirects=False)
+def test_login_submit_redirects_to_change_password_when_flagged(client, accounts):
+    response = client.post("/login", data={"username": "flagged", "password": "password123"}, follow_redirects=False)
     assert response.status_code == 303
     assert response.headers["location"] == "/change-password"
 
 
 @pytest.mark.unit
-def test_change_password_success_clears_flag(client, mock_db_login):
-    pwd_hash = PasswordHasher().hash("password123")
-    mock_db_login.return_value = (pwd_hash, "viewer", 0, 1)
-
+def test_change_password_success_clears_flag(client, accounts):
     login_resp = client.post(
-        "/login", data={"username": "viewer", "password": "password123"}, follow_redirects=False
+        "/login", data={"username": "flagged", "password": "password123"}, follow_redirects=False
     )
     assert login_resp.status_code == 303
     assert login_resp.headers["location"] == "/change-password"
@@ -183,9 +113,8 @@ def test_change_password_success_clears_flag(client, mock_db_login):
     assert change_resp.status_code == 303
     assert change_resp.headers["location"] == "/"
 
-    mock_db = mock_db_login.mock_db
-    assert "must_change_password = 0" in mock_db.last_query
-    assert "UPDATE users SET password_hash" in mock_db.last_query
+    assert query("SELECT must_change_password FROM users WHERE username = 'flagged'") == [(0,)]
+    assert submit_login(client, "flagged", "newpassword456").headers["location"] == "/"
 
     assert "qm_session" in change_resp.cookies
     new_cookie = change_resp.cookies["qm_session"]
@@ -193,12 +122,9 @@ def test_change_password_success_clears_flag(client, mock_db_login):
 
 
 @pytest.mark.unit
-def test_change_password_mismatched_passwords_shows_error(client, mock_db_login):
-    pwd_hash = PasswordHasher().hash("password123")
-    mock_db_login.return_value = (pwd_hash, "viewer", 0, 1)
-
+def test_change_password_mismatched_passwords_shows_error(client, accounts):
     login_resp = client.post(
-        "/login", data={"username": "viewer", "password": "password123"}, follow_redirects=False
+        "/login", data={"username": "flagged", "password": "password123"}, follow_redirects=False
     )
     cookie = login_resp.cookies["qm_session"]
 
@@ -212,17 +138,13 @@ def test_change_password_mismatched_passwords_shows_error(client, mock_db_login)
     assert change_resp.status_code == 400
     assert "Passwords do not match" in change_resp.text
 
-    mock_db = mock_db_login.mock_db
-    assert not hasattr(mock_db, "last_query") or "UPDATE users SET password_hash" not in mock_db.last_query
+    assert submit_login(client, "flagged").status_code == 303, "the password must be unchanged"
 
 
 @pytest.mark.unit
-def test_flagged_user_redirected_from_dashboard_not_just_login(client, mock_db_login):
-    pwd_hash = PasswordHasher().hash("password123")
-    mock_db_login.return_value = (pwd_hash, "viewer", 0, 1)
-
+def test_flagged_user_redirected_from_dashboard_not_just_login(client, accounts):
     login_resp = client.post(
-        "/login", data={"username": "viewer", "password": "password123"}, follow_redirects=False
+        "/login", data={"username": "flagged", "password": "password123"}, follow_redirects=False
     )
     cookie = login_resp.cookies["qm_session"]
 
@@ -232,12 +154,9 @@ def test_flagged_user_redirected_from_dashboard_not_just_login(client, mock_db_l
 
 
 @pytest.mark.unit
-def test_flag_persists_across_logout_login(client, mock_db_login):
-    pwd_hash = PasswordHasher().hash("password123")
-    mock_db_login.return_value = (pwd_hash, "viewer", 0, 1)
-
+def test_flag_persists_across_logout_login(client, accounts):
     first_login = client.post(
-        "/login", data={"username": "viewer", "password": "password123"}, follow_redirects=False
+        "/login", data={"username": "flagged", "password": "password123"}, follow_redirects=False
     )
     assert first_login.status_code == 303
     assert first_login.headers["location"] == "/change-password"
@@ -248,7 +167,7 @@ def test_flag_persists_across_logout_login(client, mock_db_login):
     assert logout_resp.headers["location"] == "/login"
 
     second_login = client.post(
-        "/login", data={"username": "viewer", "password": "password123"}, follow_redirects=False
+        "/login", data={"username": "flagged", "password": "password123"}, follow_redirects=False
     )
     assert second_login.status_code == 303
     assert second_login.headers["location"] == "/change-password"

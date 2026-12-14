@@ -13,6 +13,7 @@ from api.sockets import (
     _build_exec_command,
 )
 from api import routes as api_routes
+from tests.accounts import create_user
 
 @pytest.fixture
 def mock_websocket():
@@ -483,7 +484,7 @@ def unauth_ws():
 @pytest.fixture
 def authed_ws():
     ws = AsyncMock(spec=WebSocket)
-    valid_cookie = api_routes._create_session_cookie("alice", "editor", is_admin=False)
+    valid_cookie = api_routes._create_session_cookie(create_user("alice", role="editor"), 0)
     ws.cookies = {api_routes.COOKIE_NAME: valid_cookie}
     return ws
 
@@ -491,7 +492,7 @@ def authed_ws():
 @pytest.fixture
 def viewer_ws():
     ws = AsyncMock(spec=WebSocket)
-    viewer_cookie = api_routes._create_session_cookie("bob", "viewer", is_admin=False)
+    viewer_cookie = api_routes._create_session_cookie(create_user("bob", role="viewer"), 0)
     ws.cookies = {api_routes.COOKIE_NAME: viewer_cookie}
     return ws
 
