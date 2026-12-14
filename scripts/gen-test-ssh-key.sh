@@ -14,7 +14,7 @@ key="${1:-$REPO_ROOT/.cache/test-ssh/id_ed25519}"
 
 # `podman-e2e.sh up` and `setup-local` run under sudo, but the tests that read
 # the key do not. Hand over to the invoking user so the key belongs to them.
-if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
+if [[ "$(id -u)" -eq 0 && -n "${SUDO_USER:-}" && "$SUDO_USER" != root ]]; then
     exec sudo -u "$SUDO_USER" -- bash "${BASH_SOURCE[0]}" "$key"
 fi
 

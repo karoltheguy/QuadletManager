@@ -80,7 +80,9 @@ def test_generated_key_is_private_to_the_invoking_user(tmp_path):
 @pytest.mark.unit
 def test_each_run_generates_a_different_key(tmp_path):
     key = tmp_path / "ssh" / "id_ed25519"
-    assert _generate(key) != _generate(key)
+    first = _generate(key)
+    second = _generate(key)
+    assert first != second
 
 
 @pytest.mark.unit
