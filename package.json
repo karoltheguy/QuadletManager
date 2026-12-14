@@ -10,8 +10,8 @@
     "xterm-addon-fit": "0.8.0"
   },
   "devDependencies": {
-    "@codacy/codacy-mcp": "github:karoltheguy/codacy-mcp-server",
-    "eslint": "10.16.0",
+    "@codacy/codacy-mcp": "0.7.5",
+    "eslint": "10.17.0",
     "globals": "17.15.0"
   },
   "scripts": {
