@@ -696,7 +696,7 @@ jobs:
     name: Upload Coverage to Codacy
     needs: test-github
     if: ${{ always() && github.server_url == 'https://github.com' && (needs.test-github.result == 'success' || needs.test-github.result == 'failure') }}
-    runs-on: avrea-ubuntu-latest
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
