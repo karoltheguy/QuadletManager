@@ -1,7 +1,8 @@
-"""Test SSH hosts must only be reachable from loopback (see #500).
+"""The test environment must only be reachable from loopback (see #500, #573).
 
-They give a test key root through sudo. Publishing their sshd on every interface hands root on
-the developer machine or runner to anyone who can reach the port.
+The SSH hosts give a test key root through sudo, and the app signs every visitor
+in as an admin. Publishing either on every interface hands that access to anyone
+who can reach the developer machine or runner.
 """
 
 import os
@@ -18,20 +19,19 @@ def _read(rel_path):
         return f.read()
 
 
-def _compose_ssh_ports():
+def _compose_ports():
     compose = yaml.safe_load(_read("docker-compose.test.yml"))
     for name, service in compose["services"].items():
         for mapping in service.get("ports", []):
-            if str(mapping).endswith(":22"):
-                yield name, str(mapping)
+            yield name, str(mapping)
 
 
 @pytest.mark.unit
-def test_compose_ssh_ports_bind_to_loopback():
-    ports = list(_compose_ssh_ports())
-    assert ports, "expected SSH port mappings in docker-compose.test.yml"
+def test_compose_ports_bind_to_loopback():
+    ports = list(_compose_ports())
+    assert ports, "expected port mappings in docker-compose.test.yml"
     exposed = [(name, m) for name, m in ports if not m.startswith("127.0.0.1:")]
-    assert not exposed, f"SSH ports published on all interfaces: {exposed}"
+    assert not exposed, f"ports published on all interfaces: {exposed}"
 
 
 @pytest.mark.unit
