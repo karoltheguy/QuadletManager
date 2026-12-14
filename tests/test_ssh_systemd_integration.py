@@ -17,11 +17,9 @@ async def integration_db(tmp_path):
     from core.database import init_db
     await init_db()
 
-    # Create dummy key if not exists (in case it wasn't generated)
-    key_path = "tests/fixtures/test_key"
+    key_path = ".cache/test-ssh/id_ed25519"
     if not os.path.exists(key_path):
-        os.makedirs(os.path.dirname(key_path), exist_ok=True)
-        os.system(f'ssh-keygen -t ed25519 -f {key_path} -N ""')
+        pytest.skip(f"No test key at {key_path}; run scripts/gen-test-ssh-key.sh")
 
     with open(key_path, "r") as f:
         priv_key = f.read()

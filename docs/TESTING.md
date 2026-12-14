@@ -189,7 +189,7 @@ that are read in one place (`tests/podman/conftest.py`) and mirrored by
 |---|---|---|
 | `QM_PODMAN_HOST` | `localhost:2223` | `host:port`, used as `servers.ip_address` |
 | `QM_PODMAN_USER` | `editor` | `servers.ssh_user` |
-| `QM_PODMAN_KEY` | `tests/fixtures/test_key` | key to encrypt into `ssh_keys` |
+| `QM_PODMAN_KEY` | `.cache/test-ssh/id_ed25519` | key to encrypt into `ssh_keys` |
 | `QM_PODMAN_FORCE` | unset | remove leftovers from a crashed run instead of reporting them |
 | `QM_APP_URL` | `http://localhost:8000` | where the browser journey finds the app |
 
@@ -222,6 +222,7 @@ with no nesting and no image build.
 ```bash
 sudo ./scripts/podman-e2e.sh setup-local     # once, ever
 QM_PODMAN_HOST=localhost:22 QM_PODMAN_USER=quadlet-test \
+  QM_PODMAN_KEY=.cache/test-ssh/loopback_ed25519 \
   PYTHONPATH=. python -m pytest tests/ -m podman
 sudo ./scripts/podman-e2e.sh teardown-local
 ```
@@ -234,13 +235,11 @@ documented sudoers policy is actually sufficient to run the app.
 **Why the authorized_keys entry is restricted to loopback.** That allowlist is
 root-equivalent on purpose: `tee /etc/containers/systemd/*` plus
 `daemon-reload` plus `systemctl start *` is a unit file and a way to run it.
-Unlike the container target, this one grants it on your own machine, and the
-private half of the key it authorizes is committed to a public repository. So
-`setup-local` writes the key with `from="127.0.0.1,::1",restrict,pty`. Without
-that, any host that can reach your port 22 gets root by cloning the repo, and
-on a workstation running sshd under firewalld's default `FedoraWorkstation`
-zone that means the whole LAN. Do not relax those options to debug a
-connection problem; the tests only ever connect from `127.0.0.1`.
+Unlike the container target, this one grants it on your own machine. So
+`setup-local` generates a key that only you can read, and authorizes it with
+`from="127.0.0.1,::1",restrict,pty`, so a leaked copy is useless from another
+host. Do not relax those options to debug a connection problem; the tests only
+ever connect from `127.0.0.1`. `teardown-local` deletes the key.
 
 Both targets must produce the same result on the same commit. If they diverge,
 the container is the source of truth, because it is what CI runs.
@@ -397,11 +396,10 @@ QM_SEED_PODMAN=1 QM_PODMAN_HOST=localhost:2223 python scripts/seed_test_db.py
 In CI this cannot happen, because `compose down -v` discards the volume with
 the database in it.
 
-**The committed test key is mode 644.** Git records only the executable bit, so
-every clone gets a world-readable private key, which `ssh` refuses before
-falling back to a password prompt. Anything shelling out to `ssh` must copy it
-to a mode-600 file first and pass `BatchMode=yes`. `paramiko` does not care, so
-`tests/podman/` itself is unaffected.
+**The test key is regenerated per run.** `podman-e2e.sh up` replaces
+`.cache/test-ssh/id_ed25519`, and a host trusts only the key it was started
+with. If ssh refuses the key, run `up` again rather than generating one by hand.
+Under compose, run `scripts/gen-test-ssh-key.sh` and then `up --force-recreate`.
 
 ---
 

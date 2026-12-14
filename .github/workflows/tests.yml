@@ -196,7 +196,7 @@ jobs:
           # CWD or buildx's fs-entitlement check rejects it (see
           # docker-compose.ci-cache.yml).
           path: .cache/podman-host-cache
-          key: podman-host-${{ hashFiles('Dockerfile.podman-host', 'tests/fixtures/podman-host/**', 'tests/fixtures/test_key.pub') }}
+          key: podman-host-${{ hashFiles('Dockerfile.podman-host', 'tests/fixtures/podman-host/**') }}
           # A stale cache is still most of the layers, so a near miss beats a
           # cold build: buildx revalidates and rebuilds from the first changed
           # layer onwards.
@@ -212,6 +212,7 @@ jobs:
             COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.ci-cache.yml"
           fi
           mkdir -p .cache/podman-host-cache-new
+          ./scripts/gen-test-ssh-key.sh
           docker compose $COMPOSE_FILES ${{ matrix.compose_profile }} up -d --build
 
           # cache_to writes to a separate directory so it never appends to the
@@ -288,12 +289,9 @@ jobs:
           docker compose -f docker-compose.test.yml exec -T podman-host \
             systemctl is-active systemd-userdbd.socket systemd-userdbd.service || true
 
-          # ssh refuses a private key readable by group or other, and the
-          # committed fixture is mode 644 because git records only the
-          # executable bit. Copy it before use, and never allow a password
-          # prompt: BatchMode makes a rejected key a loud failure.
-          install -m 600 tests/fixtures/test_key /tmp/qm_test_key
-          SSH="ssh -i /tmp/qm_test_key -p 2223 -o BatchMode=yes \
+          # Never allow a password prompt: BatchMode makes a rejected key a
+          # loud failure.
+          SSH="ssh -i .cache/test-ssh/id_ed25519 -p 2223 -o BatchMode=yes \
             -o PreferredAuthentications=publickey \
             -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
             -o LogLevel=ERROR -o ConnectTimeout=10 editor@localhost"
@@ -639,6 +637,7 @@ jobs:
       - name: Start Mock Environment
         if: ${{ matrix.needs_docker }}
         run: |
+          ./scripts/gen-test-ssh-key.sh
           docker compose -f docker-compose.test.yml ${{ matrix.compose_profile }} up -d --build
           echo "Waiting for app to start..."
           python -c '
