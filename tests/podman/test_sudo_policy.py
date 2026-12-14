@@ -42,7 +42,7 @@ from tests.sudo_permissions import required_commands
 pytestmark = pytest.mark.podman
 
 NARROW_USER = os.environ.get("QM_PODMAN_NARROW_USER", "narrow")
-PODMAN_KEY = os.environ.get("QM_PODMAN_KEY", "tests/fixtures/test_key")
+PODMAN_KEY = os.environ.get("QM_PODMAN_KEY", ".cache/test-ssh/id_ed25519")
 
 COMMANDS = required_commands()
 
@@ -54,8 +54,8 @@ def _ssh_as_narrow(command: str) -> subprocess.CompletedProcess:
     credentials from a `servers` row and every such row in this suite is the
     privileged account. The whole point here is to connect as a different user.
 
-    The committed key is mode 644, which ssh refuses outright, so it is copied
-    to a private temp file first. Returns the CompletedProcess rather than
+    ssh refuses a key readable by others, and QM_PODMAN_KEY may name one, so it
+    is copied to a private temp file first. Returns the CompletedProcess rather than
     raising: a non-zero exit is the answer this test is asking for.
     """
     host, port = target_host_port()

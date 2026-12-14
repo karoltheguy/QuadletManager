@@ -1,7 +1,6 @@
 """Test SSH hosts must only be reachable from loopback (see #500).
 
-They trust the private key committed at tests/fixtures/test_key for an account
-with root through sudo. Publishing their sshd on every interface hands root on
+They give a test key root through sudo. Publishing their sshd on every interface hands root on
 the developer machine or runner to anyone who can reach the port.
 """
 

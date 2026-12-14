@@ -60,7 +60,7 @@ rather than a second code path.
 |---|---|---|
 | `QM_PODMAN_HOST` | `localhost:2223` | `host:port` of the target |
 | `QM_PODMAN_USER` | `editor` | SSH user |
-| `QM_PODMAN_KEY` | `tests/fixtures/test_key` | private key |
+| `QM_PODMAN_KEY` | `.cache/test-ssh/id_ed25519` | private key |
 | `QM_PODMAN_FORCE` | unset | clean up leftovers from a crashed run |
 
 ---
@@ -97,6 +97,7 @@ nesting, no image build, near-instant.
 ```bash
 sudo ./scripts/podman-e2e.sh setup-local
 QM_PODMAN_HOST=localhost:22 QM_PODMAN_USER=quadlet-test \
+  QM_PODMAN_KEY=.cache/test-ssh/loopback_ed25519 \
   python -m pytest tests/ -m podman
 sudo ./scripts/podman-e2e.sh teardown-local
 ```
@@ -117,7 +118,8 @@ only check that the documented policy is actually sufficient.
 One service behind a profile so existing jobs do not pay to build it:
 
 ```bash
-docker compose -f docker-compose.test.yml --profile podman up -d --build
+./scripts/gen-test-ssh-key.sh
+docker compose -f docker-compose.test.yml --profile podman up -d --build --force-recreate
 ```
 
 The profile keeps it out of the default `up`. In CI the app container reaches
@@ -289,11 +291,12 @@ does not exist while the real one keeps running, then deletes its file.
 an app reusing its database fails with a host-key mismatch while `ssh` from your
 terminal still works. Clear the pin when re-seeding, or discard the volume.
 
-**A committed test key is almost certainly mode 644.** Git records only the
-executable bit, so every clone gets a world-readable private key, which `ssh`
-refuses before falling back to a password prompt. With `DISPLAY` set that prompt
-is *graphical*, once per retry. Copy the key to a mode-600 file and always pass
-`BatchMode=yes` so a rejected key fails loudly instead of prompting.
+**Never commit the test key.** It is root on the host, so a public one is root
+for everyone who can reach it. `scripts/gen-test-ssh-key.sh` makes a pair per
+run, and only the public half is mounted into the host. sshd reads it through
+`AuthorizedKeysCommand`, because it rejects an `authorized_keys` file owned by
+another uid. Always pass `BatchMode=yes` so a rejected key fails loudly: with
+`DISPLAY` set, the fallback password prompt is *graphical*, once per retry.
 
 ---
 

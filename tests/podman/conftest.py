@@ -6,7 +6,7 @@ target, so adding a third costs one env lookup rather than a second code path.
 
     QM_PODMAN_HOST   default localhost:2223   "host:port", as servers.ip_address
     QM_PODMAN_USER   default editor           servers.ssh_user
-    QM_PODMAN_KEY    default tests/fixtures/test_key
+    QM_PODMAN_KEY    default .cache/test-ssh/id_ed25519
     QM_PODMAN_FORCE  when set, proceed despite leftover e2e- files
 
 SAFETY. The loopback target runs against the developer's own machine and the
@@ -39,7 +39,7 @@ SCOPES = ("user", "global")
 
 DEFAULT_HOST = "localhost:2223"
 DEFAULT_USER = "editor"
-DEFAULT_KEY = "tests/fixtures/test_key"
+DEFAULT_KEY = ".cache/test-ssh/id_ed25519"
 
 UNREACHABLE_HOST_NAME = "Unreachable Host"
 

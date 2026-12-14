@@ -111,7 +111,8 @@ For `integration`, start the mock environment first. It boots a
 container running real systemd to stand in for a remote host:
 
 ```bash
-docker compose -f docker-compose.test.yml up -d --build
+./scripts/gen-test-ssh-key.sh        # the fake host trusts only this key
+docker compose -f docker-compose.test.yml up -d --build --force-recreate
 playwright install chromium          # one-time, for e2e only
 # ... run tests ...
 docker compose -f docker-compose.test.yml down -v

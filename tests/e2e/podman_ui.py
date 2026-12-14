@@ -19,7 +19,7 @@ SERVER_LABEL = "Podman Host"
 # Same env contract as tests/podman/conftest.py.
 PODMAN_HOST = os.environ.get("QM_PODMAN_HOST", "localhost:2223")
 PODMAN_USER = os.environ.get("QM_PODMAN_USER", "editor")
-PODMAN_KEY = os.environ.get("QM_PODMAN_KEY", "tests/fixtures/test_key")
+PODMAN_KEY = os.environ.get("QM_PODMAN_KEY", ".cache/test-ssh/id_ed25519")
 
 E2E_PREFIX = "e2e-"
 
@@ -35,8 +35,8 @@ BUSYBOX_QUADLET = "[Container]\\nImage=quay.io/quay/busybox:latest\\n"
 def ssh(command: str, check: bool = True) -> str:
     """Run a command on the podman host over plain ssh.
 
-    The committed key is mode 644, which ssh refuses outright, so it is copied
-    to a private temp file first. BatchMode=yes guarantees a failure rather than
+    ssh refuses a key readable by others, and QM_PODMAN_KEY may name one, so it
+    is copied to a private temp file first. BatchMode=yes guarantees a failure rather than
     an interactive (and, with DISPLAY set, graphical) password prompt.
 
     Raises on a non-zero exit by default. Returning stdout unconditionally,

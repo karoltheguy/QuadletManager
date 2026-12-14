@@ -30,7 +30,7 @@ The target address is deliberately not hardcoded. It differs by caller:
 Environment (read identically here and in tests/podman/conftest.py):
   QM_PODMAN_HOST   default localhost:2223
   QM_PODMAN_USER   default editor
-  QM_PODMAN_KEY    default tests/fixtures/test_key
+  QM_PODMAN_KEY    default .cache/test-ssh/id_ed25519
   QM_SEED_PODMAN   when set, seed the Podman Host row too
 """
 
@@ -63,15 +63,9 @@ UNREACHABLE_SERVER_NAME = "Unreachable Host"
 async def _ensure_ssh_key(db, key_path: str) -> int:
     """Insert the test private key, encrypted, and return its ssh_keys.id.
 
-    Idempotent on the unique key_name, so re-running the seeder against a
-    persistent volume neither duplicates nor re-encrypts.
+    Idempotent on the unique key_name. An existing row is overwritten, because
+    the key is regenerated per run and a persistent volume outlives it.
     """
-    async with db.execute("SELECT id FROM ssh_keys WHERE key_name = ?", (KEY_NAME,)) as cursor:
-        row = await cursor.fetchone()
-    if row:
-        print(f"SSH key '{KEY_NAME}' already present (id={row[0]}).")
-        return row[0]
-
     if not os.path.exists(key_path):
         raise SystemExit(f"SSH key not found at {key_path}; set QM_PODMAN_KEY.")
 
@@ -83,9 +77,21 @@ async def _ensure_ssh_key(db, key_path: str) -> int:
         Path(key_path).read_text, encoding="utf-8"
     )
 
+    encrypted = encrypt_private_key(private_key)
+
+    async with db.execute("SELECT id FROM ssh_keys WHERE key_name = ?", (KEY_NAME,)) as cursor:
+        row = await cursor.fetchone()
+    if row:
+        await db.execute(
+            "UPDATE ssh_keys SET encrypted_private_key = ? WHERE id = ?",
+            (encrypted, row[0]),
+        )
+        print(f"Updated SSH key '{KEY_NAME}' from {key_path} (id={row[0]}).")
+        return row[0]
+
     cursor = await db.execute(
         "INSERT INTO ssh_keys (key_name, encrypted_private_key) VALUES (?, ?)",
-        (KEY_NAME, encrypt_private_key(private_key)),
+        (KEY_NAME, encrypted),
     )
     print(f"Seeded SSH key '{KEY_NAME}' from {key_path} (id={cursor.lastrowid}).")
     return cursor.lastrowid
@@ -170,7 +176,7 @@ async def main():
 
         if seed_podman:
             key_id = await _ensure_ssh_key(
-                db, os.environ.get("QM_PODMAN_KEY", "tests/fixtures/test_key")
+                db, os.environ.get("QM_PODMAN_KEY", ".cache/test-ssh/id_ed25519")
             )
             podman_host = os.environ.get("QM_PODMAN_HOST", "localhost:2223")
             podman_user = os.environ.get("QM_PODMAN_USER", "editor")

@@ -24,8 +24,10 @@ cd "$REPO_ROOT"
 IMAGE=quadletmanager-podman-host:local
 CONTAINER=qm-podman-host
 SSH_PORT=2223
-TEST_KEY=tests/fixtures/test_key
+TEST_KEY=.cache/test-ssh/id_ed25519
 LOOPBACK_USER=quadlet-test
+# Separate from TEST_KEY, which every `up` replaces.
+LOOPBACK_KEY=.cache/test-ssh/loopback_ed25519
 SUDOERS_FILE=/etc/sudoers.d/quadlet-test
 SUDOERS_TEMPLATE="$REPO_ROOT/deploy/quadlet-manager.sudoers"
 
@@ -69,7 +71,7 @@ Loopback target (opt-in local fast path, needs sudo):
 Environment (read identically here and in tests/podman/conftest.py):
   QM_PODMAN_HOST   default localhost:2223   host:port of the target
   QM_PODMAN_USER   default editor           ssh user
-  QM_PODMAN_KEY    default tests/fixtures/test_key
+  QM_PODMAN_KEY    default .cache/test-ssh/id_ed25519
   QM_PODMAN_NARROW_USER  default narrow     ssh user for the sudo policy test
   QM_APP_URL       unset (auto-provisioned)  base URL of an already-running,
                    already-seeded app; when unset, `test` starts its own
@@ -101,6 +103,9 @@ cmd_up() {
         $PODMAN rm -f "$CONTAINER" >/dev/null
     fi
 
+    log "Generating this run's SSH key"
+    "$SCRIPT_DIR/gen-test-ssh-key.sh" "$REPO_ROOT/$TEST_KEY"
+
     log "Starting $CONTAINER on port $SSH_PORT"
     # --privileged + /dev/fuse: required to run podman inside this container.
     #   Same accepted, test-only risk as remote-systemd (see #159).
@@ -111,6 +116,7 @@ cmd_up() {
         --privileged --cgroupns=private --device /dev/fuse \
         --security-opt seccomp=unconfined --security-opt label=disable \
         --tmpfs /run --tmpfs /tmp \
+        -v "$REPO_ROOT/$TEST_KEY.pub:/etc/ssh/quadlet-test.pub:ro" \
         -p "127.0.0.1:${SSH_PORT}:22" \
         "$IMAGE" /usr/sbin/init >/dev/null
 
@@ -248,9 +254,8 @@ cleanup() {
 trap cleanup EXIT
 
 # ssh refuses a private key that is readable by group or other, and falls back
-# to password auth. The committed fixture is mode 644 because git records only
-# the executable bit, so every fresh clone hits this. Copy it to a private
-# temp file rather than chmod-ing a file in the developer's working tree.
+# to password auth. QM_PODMAN_KEY may name such a file, so copy it to a private
+# temp file rather than chmod-ing a file the developer owns.
 #
 # MUST be called as a plain statement, never as `$(ensure_key_copy)`. Command
 # substitution runs the function in a subshell, so the assignment below would be
@@ -372,17 +377,16 @@ cmd_setup_local() {
 
     install -d -m 700 -o "$LOOPBACK_USER" -g "$LOOPBACK_USER" "$home/.ssh"
     local authkeys="$home/.ssh/authorized_keys"
-    local pubkey; pubkey="$(cat "$REPO_ROOT/$TEST_KEY.pub")"
+    "$SCRIPT_DIR/gen-test-ssh-key.sh" "$REPO_ROOT/$LOOPBACK_KEY"
+    local pubkey; pubkey="$(cat "$REPO_ROOT/$LOOPBACK_KEY.pub")"
 
     # The key options are load-bearing, not hygiene.
     #
     # This account's sudoers allowlist below is root-equivalent by design: `tee
     # /etc/containers/systemd/*` plus `daemon-reload` plus `systemctl start *`
-    # is a unit file and a way to run it. The private half of the key being
-    # authorized here is committed to a public repository. So an unrestricted
-    # authorized_keys entry gives root on this machine to anyone who can reach
-    # port 22 and has run `git clone`. On a workstation with sshd listening on
-    # 0.0.0.0 and firewalld's default FedoraWorkstation zone, that is the LAN.
+    # is a unit file and a way to run it. So whoever holds this key has root on
+    # this machine, and an unrestricted entry would let them use it from
+    # anywhere that can reach port 22.
     #
     # from= is enforced by sshd and the loopback target only ever connects from
     # 127.0.0.1, so it costs the tests nothing. `restrict` drops port, agent and
@@ -390,12 +394,10 @@ cmd_setup_local() {
     # works. The app itself needs neither: services/ssh_manager.py is plain
     # asyncssh exec, no sftp and no pty.
     local keyopts='from="127.0.0.1,::1",restrict,pty'
-    if [ -f "$authkeys" ] && grep -qF "$pubkey" "$authkeys"; then
-        echo "test key already authorized"
-    else
-        printf '%s %s\n' "$keyopts" "$pubkey" >> "$authkeys"
-        changed+=("appended the test key to $authkeys, restricted to loopback")
-    fi
+    # Overwrite, never append: this account exists only for the tests, and an
+    # earlier setup may have authorized the key that used to be public (#500).
+    printf '%s %s\n' "$keyopts" "$pubkey" > "$authkeys"
+    changed+=("authorized a new key in $authkeys, restricted to loopback")
     chown "$LOOPBACK_USER:$LOOPBACK_USER" "$authkeys"
     chmod 600 "$authkeys"
 
@@ -428,6 +430,7 @@ Undo everything with:
 
 Run the suite against this target with:
   QM_PODMAN_HOST=localhost:22 QM_PODMAN_USER=$LOOPBACK_USER \\
+    QM_PODMAN_KEY=$LOOPBACK_KEY \\
     QM_PODMAN_NARROW_USER=$LOOPBACK_USER \\
     PYTHONPATH=. python -m pytest tests/ -m podman -v
 
@@ -458,6 +461,7 @@ cmd_teardown_local() {
         rm -f "$SUDOERS_FILE"
         echo "  - removed $SUDOERS_FILE"
     fi
+    rm -f "$REPO_ROOT/$LOOPBACK_KEY" "$REPO_ROOT/$LOOPBACK_KEY.pub"
 
     # The loopback target writes global-scope units to the real machine. If a
     # run crashed mid-way they are still here. Report, never auto-delete.

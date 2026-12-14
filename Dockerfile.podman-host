@@ -79,8 +79,7 @@ RUN test -x /usr/lib/systemd/system-generators/podman-system-generator \
 RUN useradd -m -u 1000 -s /bin/bash editor \
     && echo "editor:password" | chpasswd \
     && usermod -aG wheel editor \
-    && echo "editor ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers \
-    && install -d -m 700 -o editor -g editor /home/editor/.ssh
+    && echo "editor ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
 
 # sudo has to work, and on a GitHub runner the stock PAM stack refuses it:
 #
@@ -125,10 +124,6 @@ RUN printf '%s\n' \
          runuser -u editor -- sudo -n true; \
          exit 1 )
 
-COPY tests/fixtures/test_key.pub /home/editor/.ssh/authorized_keys
-RUN chown editor:editor /home/editor/.ssh/authorized_keys \
-    && chmod 600 /home/editor/.ssh/authorized_keys
-
 # A second account, granted exactly the published sudoers allowlist and nothing
 # else, so that CI can see a too-narrow policy at all.
 #
@@ -154,7 +149,6 @@ RUN chown editor:editor /home/editor/.ssh/authorized_keys \
 # possible, so tests/test_sudo_allowlist_sync.py asserts this file does not.
 COPY deploy/quadlet-manager.sudoers /tmp/quadlet-manager.sudoers
 RUN useradd -m -s /bin/bash narrow \
-    && install -d -m 700 -o narrow -g narrow /home/narrow/.ssh \
     && sed 's/%AGENT%/narrow/g' /tmp/quadlet-manager.sudoers \
         > /etc/sudoers.d/quadlet-manager \
     && rm -f /tmp/quadlet-manager.sudoers \
@@ -165,10 +159,7 @@ RUN useradd -m -s /bin/bash narrow \
          echo "did deploy/quadlet-manager.sudoers change its placeholder?"; \
          exit 1 )
 
-COPY tests/fixtures/test_key.pub /home/narrow/.ssh/authorized_keys
-RUN chown narrow:narrow /home/narrow/.ssh/authorized_keys \
-    && chmod 600 /home/narrow/.ssh/authorized_keys \
-    && runuser -u narrow -- sudo -n -l /usr/bin/systemctl daemon-reload >/dev/null \
+RUN runuser -u narrow -- sudo -n -l /usr/bin/systemctl daemon-reload >/dev/null \
     || ( echo "the narrow account cannot query its own sudo policy;"; \
          echo "tests/podman/test_sudo_policy.py would report every command denied"; \
          exit 1 )
@@ -254,6 +245,10 @@ RUN chown narrow:narrow /home/narrow/.ssh/authorized_keys \
 # point. An earlier version used `sed -i 's/^#*UsePAM .*/UsePAM no/'`, which
 # exited 0 while changing nothing, because the value comes from the Included
 # 50-redhat.conf and sshd keeps the first one it sees.
+#
+# The only trusted key is the one mounted at run time, for both accounts (see
+# #500). It is read by a command because sshd rejects a key file owned by
+# another uid, and the owner of a bind mount is whoever ran the tests.
 RUN printf '%s\n' \
         'auth       required     pam_permit.so' \
         'account    required     pam_permit.so' \
@@ -267,6 +262,9 @@ RUN printf '%s\n' \
         'PasswordAuthentication no' \
         'KbdInteractiveAuthentication no' \
         'PerSourcePenalties no' \
+        'AuthorizedKeysFile none' \
+        'AuthorizedKeysCommand /usr/bin/cat /etc/ssh/quadlet-test.pub' \
+        'AuthorizedKeysCommandUser nobody' \
     > /etc/ssh/sshd_config.d/00-quadlet-test.conf \
     && effective="$(/usr/sbin/sshd -G \
          | grep -iE '^(usepam|passwordauthentication|kbdinteractiveauthentication|persourcepenalties) ')" \

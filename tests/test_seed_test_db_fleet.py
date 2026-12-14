@@ -30,6 +30,8 @@ from pathlib import Path
 
 import pytest
 
+from core.crypto import decrypt_private_key
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PODMAN_HOST_ADDRESS = "localhost:2223"
 
@@ -57,8 +59,12 @@ def seeded_fleet(tmp_path):
         else:
             os.environ["QUADLET_DB_PATH"] = old_db_path
 
+    key_path = tmp_path / "id_ed25519"
+    key_path.write_text("first key", encoding="utf-8")
+
     def _run_seeder():
         env = dict(os.environ)
+        env["QM_PODMAN_KEY"] = str(key_path)
         env["QUADLET_DB_PATH"] = str(db_path)
         env["QUADLET_MASTER_KEY"] = "0" * 64
         env["QM_SEED_PODMAN"] = "1"
@@ -138,3 +144,19 @@ def test_reseeding_is_idempotent(seeded_fleet):
     names_after_second_run = sorted(read_rows().keys())
     assert names_after_second_run == names_after_first_run
     assert len(names_after_second_run) == len(set(names_after_second_run))
+
+
+def test_reseeding_replaces_a_changed_key(seeded_fleet, tmp_path, monkeypatch):
+    """The test key is regenerated per run, so a reused database must follow it."""
+    run_seeder, read_rows = seeded_fleet
+    key_id = read_rows()["Podman Host"]["ssh_key_id"]
+
+    (tmp_path / "id_ed25519").write_text("second key", encoding="utf-8")
+    run_seeder()
+
+    with sqlite3.connect(str(tmp_path / "quadlets.db")) as conn:
+        rows = conn.execute("SELECT id, encrypted_private_key FROM ssh_keys").fetchall()
+    monkeypatch.setenv("QUADLET_MASTER_KEY", "0" * 64)
+    assert [(row[0], decrypt_private_key(row[1])) for row in rows] == [
+        (key_id, "second key")
+    ]
