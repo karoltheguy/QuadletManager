@@ -245,7 +245,7 @@ Full architecture documentation: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 | Method | Path | Description |
 |--------|------|-------------|
 | POST | `/login` | Submit credentials |
-| GET | `/logout` | Clear session |
+| GET | `/logout` | End all of the user's sessions |
 | GET | `/` | Main dashboard |
 | GET | `/api/servers` | Server list |
 | GET | `/api/quadlets/{server_id}` | File tree for a server |

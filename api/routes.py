@@ -2,6 +2,7 @@ from fastapi import APIRouter, Request, Depends, Form, File, HTTPException, Uplo
 from fastapi.responses import HTMLResponse, StreamingResponse, RedirectResponse, JSONResponse, Response
 from typing import Annotated, Any, Optional
 from fastapi.templating import Jinja2Templates
+from starlette.requests import HTTPConnection
 import asyncio
 import hashlib
 import html
@@ -262,14 +263,13 @@ async def ensure_session_secret() -> None:
 COOKIE_NAME = "qm_session"
 
 
-def _create_session_cookie(username: str, role: str, is_admin: bool = False, must_change_password: bool = False) -> str:
-    """Create a signed session cookie value."""
-    return serializer.dumps({
-        "username": username,
-        "role": role,
-        "is_admin": is_admin,
-        "must_change_password": must_change_password,
-    })
+def _create_session_cookie(user_id: int, session_version: int) -> str:
+    """Create a signed session cookie value.
+
+    It only identifies the account. Role and admin rights are read from the
+    users table on each request, so a cookie can never outlive them.
+    """
+    return serializer.dumps({"uid": user_id, "sv": session_version})
 
 
 def _use_secure_cookie(request: Request) -> bool:
@@ -281,6 +281,17 @@ def _use_secure_cookie(request: Request) -> bool:
     the shipped HTTP-on-:8000 deployment can still hold a session.
     """
     return global_config.secure_cookies or request.url.scheme == "https"
+
+
+def _set_session_cookie(response: Response, request: Request, user_id: int, session_version: int) -> None:
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=_create_session_cookie(user_id, session_version),
+        max_age=_session_duration_seconds,
+        httponly=True,
+        secure=_use_secure_cookie(request),
+        samesite="lax",
+    )
 
 
 def _read_session_cookie(cookie_value: str) -> dict | None:
@@ -347,19 +358,44 @@ async def _persist_log_level(level: str) -> None:
     logging.getLogger("quadlet-manager").setLevel(level)
 
 
-async def _get_session(request: Request) -> dict:
-    """Return the full session dict {"username": ..., "role": ...}.
+async def _current_session(connection: HTTPConnection) -> dict | None:
+    """Return the live session behind a request or WebSocket, or None.
 
-    Raises AuthRedirect to /login if not authenticated.
+    The single place a cookie is turned into rights. A cookie only counts while
+    its user exists and still has the session_version it was issued under;
+    matching on id rather than username keeps a deleted user's cookie dead even
+    if the name is used again.
     """
     if global_config.dev_auto_login:
         return {"username": "admin", "role": "editor", "is_admin": True}
 
-    cookie = request.cookies.get(COOKIE_NAME)
-    if not cookie:
-        raise AuthRedirect(LOGIN_PATH)
+    cookie = connection.cookies.get(COOKIE_NAME)
+    claims = _read_session_cookie(cookie) if cookie else None
+    if not claims:
+        return None
 
-    session = _read_session_cookie(cookie)
+    async with get_db_connection() as db, db.execute(
+        "SELECT username, role, is_admin, must_change_password FROM users "
+        "WHERE id = ? AND session_version = ?",
+        (claims.get("uid"), claims.get("sv")),
+    ) as cursor:
+        row = await cursor.fetchone()
+    if not row:
+        return None
+    return {
+        "username": row[0],
+        "role": row[1],
+        "is_admin": bool(row[2]),
+        "must_change_password": bool(row[3]),
+    }
+
+
+async def _get_session(request: Request) -> dict:
+    """Return the live session dict {"username": ..., "role": ...}.
+
+    Raises AuthRedirect to /login if not authenticated.
+    """
+    session = await _current_session(request)
     if not session:
         raise AuthRedirect(LOGIN_PATH)
 
@@ -374,7 +410,7 @@ async def _get_session(request: Request) -> dict:
 
 
 async def get_current_user_role(request: Request) -> str:
-    """Extract the user role from the session cookie.
+    """Return the current user's role.
 
     Raises AuthRedirect to /login if not authenticated.
     Set DEV_AUTO_LOGIN=1 or dev_auto_login: true in config.yaml
@@ -386,16 +422,8 @@ async def get_current_user_role(request: Request) -> str:
 
 async def get_optional_user_role(request: Request) -> str | None:
     """Same as get_current_user_role but returns None instead of redirecting."""
-    if global_config.dev_auto_login:
-        return "editor"
-
-    cookie = request.cookies.get(COOKIE_NAME)
-    if not cookie:
-        return None
-    session = _read_session_cookie(cookie)
-    if not session:
-        return None
-    return session["role"]
+    session = await _current_session(request)
+    return session["role"] if session else None
 
 
 async def get_current_user_is_admin(request: Request) -> bool:
@@ -407,7 +435,7 @@ async def get_current_user_is_admin(request: Request) -> bool:
 
 
 async def get_current_username(request: Request) -> str:
-    """Extract the username from the session cookie."""
+    """Return the current user's name."""
     session = await _get_session(request)
     return session["username"]
 
@@ -476,58 +504,56 @@ async def login_page(request: Request):
     return templates.TemplateResponse(request, LOGIN_TEMPLATE, {"error": None})
 
 
+def _password_matches(stored_hash: str, password: str) -> bool:
+    try:
+        return PasswordHasher().verify(stored_hash, password)
+    except (exceptions.VerifyMismatchError, exceptions.InvalidHashError):
+        return False
+
+
 @router.post(LOGIN_PATH, response_class=HTMLResponse)
 async def login_submit(request: Request, username: str = Form(...), password: str = Form(...)):
     async with get_db_connection() as db, db.execute(
-        "SELECT password_hash, role, is_admin, must_change_password FROM users WHERE username = ?",
+        "SELECT id, password_hash, must_change_password, session_version FROM users WHERE username = ?",
         (username,)
     ) as cursor:
         row = await cursor.fetchone()
 
-    if not row:
-        return templates.TemplateResponse(request, LOGIN_TEMPLATE, {
-            "error": "Invalid username or password"
-        }, status_code=401)
-
-    stored_hash = row[0]
-    role = row[1]
-    is_admin = bool(row[2])
-    must_change_password = bool(row[3])
-
-    ph = PasswordHasher()
-    credentials_valid = False
-
-    try:
-        ph.verify(stored_hash, password)
-        credentials_valid = True
-    except (exceptions.VerifyMismatchError, exceptions.InvalidHashError):
-        pass
-
-    if not credentials_valid:
+    if not row or not _password_matches(row[1], password):
         return templates.TemplateResponse(request, LOGIN_TEMPLATE, {
             "error": "Invalid username or password"
         }, status_code=401)
 
     # Credentials valid – set session cookie and redirect to dashboard
     # (or to the forced password-change page, if flagged)
+    user_id, _, must_change_password, session_version = row
     redirect_url = CHANGE_PASSWORD_PATH if must_change_password else "/"
     response = RedirectResponse(url=redirect_url, status_code=303)
-    response.set_cookie(
-        key=COOKIE_NAME,
-        value=_create_session_cookie(username, role, is_admin, must_change_password),
-        max_age=_session_duration_seconds,
-        httponly=True,
-        secure=_use_secure_cookie(request),
-        samesite="lax",
-    )
+    _set_session_cookie(response, request, user_id, session_version)
     return response
 
 
 @router.get("/logout")
-async def logout():
+async def logout(request: Request):
+    """End every session of the current user, not only this browser's copy."""
+    session = await _current_session(request)
+    if session:
+        async with get_db_connection() as db:
+            await db.execute(
+                "UPDATE users SET session_version = session_version + 1 WHERE username = ?",
+                (session["username"],),
+            )
+            await db.commit()
     response = RedirectResponse(url=LOGIN_PATH, status_code=303)
     response.delete_cookie(COOKIE_NAME)
     return response
+
+
+def _change_password_response(request: Request, session: dict, error: str | None = None) -> HTMLResponse:
+    return templates.TemplateResponse(request, "change_password.html", {
+        "error": error,
+        "forced": bool(session.get("must_change_password")),
+    }, status_code=400 if error else 200)
 
 
 @router.get(CHANGE_PASSWORD_PATH, response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
@@ -535,7 +561,7 @@ async def change_password_page(
     request: Request, 
     session: Annotated[dict, Depends(_get_session)],
 ):
-    return templates.TemplateResponse(request, "change_password.html", {"error": None})
+    return _change_password_response(request, session)
 
 
 @router.post(CHANGE_PASSWORD_PATH, response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
@@ -544,34 +570,39 @@ async def change_password_submit(
     new_password: Annotated[str, Form(...)],
     confirm_password: Annotated[str, Form(...)],
     session: Annotated[dict, Depends(_get_session)],
+    current_password: Annotated[str, Form()] = "",
 ):
-
     if not new_password or new_password != confirm_password:
-        return templates.TemplateResponse(request, "change_password.html", {
-            "error": "Passwords do not match"
-        }, status_code=400)
+        return _change_password_response(request, session, "Passwords do not match")
 
-    username = session["username"]
-    role = session["role"]
-    is_admin = bool(session.get("is_admin", False))
-
-    new_hash = PasswordHasher().hash(new_password)
     async with get_db_connection() as db:
+        async with db.execute(
+            "SELECT id, password_hash, must_change_password FROM users WHERE username = ?",
+            (session["username"],),
+        ) as cursor:
+            row = await cursor.fetchone()
+        if not row:
+            raise AuthRedirect(LOGIN_PATH)
+
+        # The forced first change follows straight after a login with it.
+        user_id, stored_hash, forced = row
+        if not forced and not _password_matches(stored_hash, current_password):
+            return _change_password_response(request, session, "Current password is incorrect")
+
         await db.execute(
-            "UPDATE users SET password_hash = ?, must_change_password = 0 WHERE username = ?",
-            (new_hash, username),
+            "UPDATE users SET password_hash = ?, must_change_password = 0, "
+            "session_version = session_version + 1 WHERE id = ?",
+            (PasswordHasher().hash(new_password), user_id),
         )
+        async with db.execute(
+            "SELECT session_version FROM users WHERE id = ?", (user_id,)
+        ) as cursor:
+            (session_version,) = await cursor.fetchone()
         await db.commit()
 
+    # This browser stays signed in; every other session has just ended.
     response = RedirectResponse(url="/", status_code=303)
-    response.set_cookie(
-        key=COOKIE_NAME,
-        value=_create_session_cookie(username, role, is_admin, must_change_password=False),
-        max_age=_session_duration_seconds,
-        httponly=True,
-        secure=_use_secure_cookie(request),
-        samesite="lax",
-    )
+    _set_session_cookie(response, request, user_id, session_version)
     return response
 
 
@@ -1371,7 +1402,7 @@ async def settings_update_user_role(
             )
 
         await db.execute(
-            "UPDATE users SET role = ? WHERE id = ?",
+            "UPDATE users SET role = ?, session_version = session_version + 1 WHERE id = ?",
             (user_role, user_id),
         )
         await db.commit()
@@ -1407,7 +1438,7 @@ async def settings_toggle_admin(
             )
 
         await db.execute(
-            "UPDATE users SET is_admin = ? WHERE id = ?",
+            "UPDATE users SET is_admin = ?, session_version = session_version + 1 WHERE id = ?",
             (int(is_admin_target), user_id),
         )
         await db.commit()
@@ -1897,12 +1928,7 @@ async def _authenticate_websocket(websocket: WebSocket) -> dict | None:
     Returns the session dict on success, or None if unauthenticated.
     Honors dev_auto_login the same way the HTTP dependency does.
     """
-    if global_config.dev_auto_login:
-        return {"username": "admin", "role": "editor", "is_admin": True}
-    cookie = websocket.cookies.get(COOKIE_NAME)
-    if not cookie:
-        return None
-    return _read_session_cookie(cookie)
+    return await _current_session(websocket)
 
 
 @router.websocket("/ws/logs/{server_id}/{unit_name}")

@@ -10,7 +10,7 @@ DATABASE_PATH = os.environ.get("QUADLET_DB_PATH", "quadlets.db")
 
 # Baseline squash: version 1 was the baseline schema. Bump this whenever a new
 # entry is appended to _MIGRATIONS.
-_SCHEMA_VERSION = 4
+_SCHEMA_VERSION = 5
 
 
 def _is_duplicate_column_error(exc: Exception) -> bool:
@@ -301,11 +301,19 @@ async def _migration_004_servers_last_reconciled(db):
     ])
 
 
+async def _migration_005_users_session_version(db):
+    """Let a user's sessions be revoked (#501): each cookie carries the version it was issued under, and stops counting once the row has moved on."""
+    await _run_additive_migration(db, [
+        "ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0"
+    ])
+
+
 _MIGRATIONS = [
     _migration_001_baseline,
     _migration_002_unit_state,
     _migration_003_quadlets_unique_index,
     _migration_004_servers_last_reconciled,
+    _migration_005_users_session_version,
 ]
 
 
