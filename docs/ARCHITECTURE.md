@@ -570,7 +570,7 @@ model (like `ssh` itself), implemented in
 
 | Role | Permissions |
 |------|-------------|
-| `viewer` | Read file tree, view logs, view stats |
+| `viewer` | Read file tree, view stats, view logs and status of units generated from the app's quadlets (#503) |
 | `editor` | Full CRUD, start/stop/restart services, manage servers & users |
 
 Permission checks in [`api/routes.py`](api/routes.py):

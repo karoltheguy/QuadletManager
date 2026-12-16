@@ -600,6 +600,7 @@ async def test_ws_logs_accepts_viewer_role(viewer_ws, monkeypatch):
         called["hit"] = True
 
     monkeypatch.setattr(api_routes, "stream_logs_over_websocket", fake_stream)
+    monkeypatch.setattr(api_routes, "is_managed_unit", AsyncMock(return_value=True))
 
     await api_routes.websocket_logs(viewer_ws, server_id=1, unit_name="my.service")
 

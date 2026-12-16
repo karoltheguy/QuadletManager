@@ -122,8 +122,8 @@ async def test_pod_action_stop(mock_exec):
             )
             assert response.status_code == 200
             call_args = mock_exec.call_args[0][1]
-            assert call_args == 'systemctl stop kestra-pod.service', \
-                f"Expected 'systemctl stop kestra-pod.service', got '{call_args}'"
+            assert call_args == 'systemctl stop -- kestra-pod.service', \
+                f"Expected 'systemctl stop -- kestra-pod.service', got '{call_args}'"
 
 
 @pytest.mark.asyncio
@@ -149,7 +149,7 @@ async def test_pod_action_start(mock_exec):
             )
             assert response.status_code == 200
             call_args = mock_exec.call_args[0][1]
-            assert call_args == 'systemctl start kestra-pod.service'
+            assert call_args == 'systemctl start -- kestra-pod.service'
 
 
 @pytest.mark.asyncio
@@ -175,7 +175,7 @@ async def test_pod_action_restart(mock_exec):
             )
             assert response.status_code == 200
             call_args = mock_exec.call_args[0][1]
-            assert call_args == 'systemctl restart kestra-pod.service'
+            assert call_args == 'systemctl restart -- kestra-pod.service'
 
 
 @pytest.mark.asyncio
@@ -262,7 +262,7 @@ async def test_pod_action_user_scope_no_sudo(mock_exec):
             )
             call_args = mock_exec.call_args[0][1]
             call_kwargs = mock_exec.call_args[1]
-            assert call_args == f'{ROOTLESS_ENV_PREFIX} systemctl --user stop kestra-pod.service'
+            assert call_args == f'{ROOTLESS_ENV_PREFIX} systemctl --user stop -- kestra-pod.service'
             assert call_kwargs.get('use_sudo') is False, \
                 f"User scope must NOT use sudo, got use_sudo={call_kwargs.get('use_sudo')}"
 
@@ -290,7 +290,7 @@ async def test_pod_action_global_scope_uses_sudo(mock_exec):
             )
             call_args = mock_exec.call_args[0][1]
             call_kwargs = mock_exec.call_args[1]
-            assert call_args == 'systemctl stop kestra-pod.service'
+            assert call_args == 'systemctl stop -- kestra-pod.service'
             assert call_kwargs.get('use_sudo') is True, \
                 f"Global scope must use sudo, got use_sudo={call_kwargs.get('use_sudo')}"
 
