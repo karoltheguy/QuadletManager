@@ -9,7 +9,7 @@ import { toggleTheme, toggleDensity, initDensityRadio, toggleEditorTheme,
 import { showToast } from '@qm/toast';
 import { initModalDismissal, dismissModal } from '@qm/modals';
 import { toggleServerEdit, initServerReorder, initServerListRetry } from '@qm/settings';
-import { openBottomPanel, toggleBottomPanel, toggleBottomPanelExpand,
+import { openBottomPanel, toggleBottomPanel, toggleBottomPanelExpand, toggleBottomPanelMaximize,
          switchBottomTab, initResizableHandles, initPanel } from '@qm/panel';
 import { stemFromUnitName } from '@qm/units';
 import { tailLogsFromPanel, createLogTab, initLogs } from '@qm/logs';
@@ -243,6 +243,9 @@ function handleContainersTabActivation() {
   if (panel?.classList.contains('is-expanded')) {
     document.body.classList.add('bottom-panel-expanded');
   }
+  if (panel?.classList.contains('is-maximized')) {
+    document.body.classList.add('bottom-panel-maximized');
+  }
   if (window.editor) {
     window.editor.layout();
   }
@@ -323,6 +326,9 @@ const delegatedActions = {
   },
   'toggle-bottom-panel-expand': function() {
     toggleBottomPanelExpand();
+  },
+  'toggle-bottom-panel-maximize': function() {
+    toggleBottomPanelMaximize();
   },
   'toggle-bottom-panel': function() {
     toggleBottomPanel();
@@ -488,6 +494,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const panel = document.getElementById('bottom-panel');
     if (panel) panel.classList.add('is-expanded');
     document.body.classList.add('bottom-panel-expanded');
+  }
+  if (localStorage.getItem('qm-bottom-panel-maximized') === '1') {
+    toggleBottomPanelMaximize(true);
   }
 })();
 
