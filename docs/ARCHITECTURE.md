@@ -346,6 +346,15 @@ CREATE TABLE templates (
     content TEXT NOT NULL
 );
 
+-- Reusable fragments for one quadlet section, shared by all users (core/snippets.py).
+-- Seeded once by migration 006, so an edited or deleted seed stays that way.
+CREATE TABLE snippets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    section TEXT NOT NULL,
+    content TEXT NOT NULL
+);
+
 -- Container health snapshots
 CREATE TABLE container_health_history (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
