@@ -31,7 +31,7 @@
 
 {% if dry_run %}
 <div id="auto-update-modal" class="modal-overlay">
-    <div class="modal-content">
+    <div class="modal-content modal-wide">
         <h2 class="panel-title mb-4">Auto-update ({{ scope }} scope)</h2>
         <div id="auto-update-body">{{ body() }}</div>
         <p class="text-muted text-xs mt-2">Only units whose quadlet sets <code>AutoUpdate=registry</code> or <code>AutoUpdate=local</code> are checked.</p>

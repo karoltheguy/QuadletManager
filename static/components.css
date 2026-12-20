@@ -446,7 +446,10 @@ ul { list-style: none; }
     box-shadow: var(--shadow-raised);
 }
 
-/* Auto-update results (#519): the table can be wider than the modal */
+/* Wide modal for tables (#519): the default third of the screen cuts columns off */
+.modal-content.modal-wide { width: min(56rem, calc(100vw - 2rem)); }
+
+/* Auto-update results (#519): still scrolls on very narrow screens */
 .auto-update-table-wrap { overflow-x: auto; }
 .auto-update-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
 .auto-update-table th,

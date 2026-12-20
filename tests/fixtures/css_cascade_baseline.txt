@@ -156,6 +156,7 @@
 .mb-2 { margin-bottom: 0.5rem; }
 .mb-4 { margin-bottom: 1rem; }
 .modal-content { padding: 1.5rem; width: 33%; background-color: var(--bg-surface); border: none; border-radius: var(--radius-lg); box-shadow: var(--shadow-raised); }
+.modal-content.modal-wide { width: min(56rem, calc(100vw - 2rem)); }
 .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; z-index: 50; backdrop-filter: blur(4px); animation: fadeIn 0.2s ease-out; }
 .mode-pref-row { margin-bottom: 0.75rem; }
 .monitor-chart + .monitor-chart { margin-top: var(--monitor-section-gap); }
