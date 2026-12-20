@@ -16,17 +16,19 @@ import time
 
 import aiosqlite
 from core.database import get_db_connection
+from core import snippets
 from core.crypto import encrypt_private_key
 from api.sockets import stream_logs_over_websocket, exec_terminal_over_websocket
 from services.ssh_manager import pool, SSHCommandError
 from services.quadlet_parser import validate_quadlet_syntax, QuadletValidationError
 from services.remote_fs import ensure_within_quadlet_dir, is_global_scope, quadlet_dir_for_scope, write_remote_file
-from services.systemd_manager import fetch_unit_states, systemctl_action, reload_and_restart
+from services.systemd_manager import VALID_SCOPES, fetch_unit_states, is_managed_unit, systemctl_action, reload_and_restart
 from services.quadlet_validator import validate_remote
 from services import auto_update
 import services.sync_engine as sync_engine
 from services.sync_engine import parse_mtime
 from core.events_manager import publisher
+from core.log_safety import log_safe
 from services.container_events import record_container_event, get_container_activity
 from services.quadlet_naming import base_name_of, unit_name_for, quadlet_type_of
 import logging
@@ -880,8 +882,84 @@ async def validate_quadlet(
         ref = _log_error_ref("Validation failed", e)
         return JSONResponse({"error": f"Validation failed (ref: {ref})"}, status_code=502)
 
+
+SNIPPET_WRITE_RESPONSES: dict[int | str, dict[str, Any]] = {
+    **AUTH_REDIRECT_RESPONSES,
+    400: {"description": "Unknown quadlet section"},
+    403: {"description": "Viewer role cannot change snippets"},
+    404: {"description": "Snippet not found"},
+    409: {"description": "A snippet with that name already exists"},
+}
+
+
+def _require_snippet_editor(role: str):
+    if role != "editor":
+        raise HTTPException(status_code=403, detail="Viewer role cannot change snippets.")
+
+
+async def _snippet_write(write):
+    """Run a snippet write, turning a SnippetError into its HTTP status."""
+    try:
+        return await write
+    except snippets.SnippetError as e:
+        raise HTTPException(status_code=e.status, detail=str(e)) from None
+
+
+@router.get("/api/snippets", responses=AUTH_REDIRECT_RESPONSES)
+async def api_list_snippets(role: str = Depends(get_current_user_role)):
+    return JSONResponse(await snippets.list_snippets())
+
+
+@router.post("/api/snippets", status_code=201, responses=SNIPPET_WRITE_RESPONSES)
+async def api_create_snippet(
+    name: str = Form(...),
+    section: str = Form(...),
+    content: str = Form(""),
+    role: str = Depends(get_current_user_role),
+):
+    _require_snippet_editor(role)
+    snippet_id = await _snippet_write(snippets.create_snippet(name, section, content))
+    return JSONResponse({"id": snippet_id}, status_code=201)
+
+
+@router.put("/api/snippets/{snippet_id}", responses=SNIPPET_WRITE_RESPONSES)
+async def api_update_snippet(
+    snippet_id: int,
+    name: str = Form(...),
+    section: str = Form(...),
+    content: str = Form(""),
+    role: str = Depends(get_current_user_role),
+):
+    _require_snippet_editor(role)
+    await _snippet_write(snippets.update_snippet(snippet_id, name, section, content))
+    return JSONResponse({"id": snippet_id})
+
+
+@router.delete("/api/snippets/{snippet_id}", responses=SNIPPET_WRITE_RESPONSES)
+async def api_delete_snippet(snippet_id: int, role: str = Depends(get_current_user_role)):
+    _require_snippet_editor(role)
+    await _snippet_write(snippets.delete_snippet(snippet_id))
+    return JSONResponse({"id": snippet_id})
+
+
+async def _unit_access_refusal(server_id: int, unit: str, scope: str, role: str) -> HTMLResponse | None:
+    """Refuse a bad scope, and a viewer naming a unit the app does not manage (#503).
+
+    Status and journals are read as root, so without this a viewer could read
+    any system unit. Editors are not restricted here.
+    """
+    if scope not in VALID_SCOPES:
+        return HTMLResponse("Invalid scope", status_code=400)
+    if role != "editor" and not await is_managed_unit(server_id, unit, scope):
+        return HTMLResponse("Unit not found", status_code=404)
+    return None
+
+
 @router.get("/api/systemctl/status/{server_id}", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
 async def api_systemctl_status(server_id: int, unit: str, scope: str, role: str = Depends(get_current_user_role)):
+    refusal = await _unit_access_refusal(server_id, unit, scope, role)
+    if refusal is not None:
+        return refusal
     try:
         output = await systemctl_action(server_id, "status", unit, scope)
         return HTMLResponse(output)
@@ -905,6 +983,9 @@ async def api_systemctl_post(
 ):
     if role != "editor" and action != "status":
         return HTMLResponse("Permission denied", status_code=403)
+    refusal = await _unit_access_refusal(server_id, unit, scope, role)
+    if refusal is not None:
+        return refusal
 
     try:
         await systemctl_action(server_id, action, unit, scope)
@@ -2029,6 +2110,14 @@ async def websocket_logs(websocket: WebSocket, server_id: int, unit_name: str, s
     if session is None:
         logger.warning("Rejected unauthenticated /ws/logs connection")
         await websocket.close(code=4401)
+        return
+    if scope not in VALID_SCOPES:
+        await websocket.close(code=4400)
+        return
+    # Journals are read as root, so a viewer only gets the app's own units (#503).
+    if session.get("role") != "editor" and not await is_managed_unit(server_id, unit_name, scope):
+        logger.warning("Rejected /ws/logs for an unmanaged unit: %s", log_safe(unit_name))
+        await websocket.close(code=4404)
         return
     await stream_logs_over_websocket(websocket, server_id, unit_name, scope, since=since)
 
