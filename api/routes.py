@@ -22,7 +22,7 @@ from api.sockets import stream_logs_over_websocket, exec_terminal_over_websocket
 from services.ssh_manager import pool, SSHCommandError
 from services.quadlet_parser import validate_quadlet_syntax, QuadletValidationError
 from services.remote_fs import ensure_within_quadlet_dir, is_global_scope, quadlet_dir_for_scope, write_remote_file
-from services.systemd_manager import systemctl_action, reload_and_restart
+from services.systemd_manager import fetch_unit_states, systemctl_action, reload_and_restart
 from services.quadlet_validator import validate_remote
 import services.sync_engine as sync_engine
 from services.sync_engine import parse_mtime
@@ -1944,6 +1944,30 @@ async def api_delete_key(
     return await api_list_keys(request, is_admin=True)
 
 
+# Only these types are checked before a delete: a volume or network unit stays
+# "active" for as long as the resource exists, so it would block every delete.
+_RUNNING_CHECKED_TYPES = frozenset({"container", "pod"})
+_STOPPED_STATES = frozenset({"inactive", "failed"})
+
+
+async def _running_unit_blocking_delete(server_id: int, path: str, scope: str) -> str | None:
+    """Return the unit that must stop before ``path`` is deleted, or None (#531).
+
+    Deleting the file of a running container or pod orphans it. A unit systemd
+    does not know is fine to delete; an SSH failure propagates to the caller,
+    which refuses the delete.
+    """
+    file_name = path.rsplit("/", 1)[-1]
+    if quadlet_type_of(file_name) not in _RUNNING_CHECKED_TYPES:
+        return None
+    unit = unit_name_for(file_name)
+    states = await fetch_unit_states(server_id, [unit], scope)
+    active_state = states.get(unit, {}).get("active_state")
+    if active_state is None or active_state in _STOPPED_STATES:
+        return None
+    return unit
+
+
 @router.delete("/api/files", response_class=HTMLResponse, responses=EDITOR_PATH_CONFINED_RESPONSES)
 async def delete_file(
     request: Request,
@@ -1959,6 +1983,14 @@ async def delete_file(
         ensure_within_quadlet_dir(path, scope)
     except ValueError:
         raise HTTPException(status_code=400, detail=f"Path is outside the quadlet directory for scope {scope!r}")
+
+    try:
+        running_unit = await _running_unit_blocking_delete(server_id, path, scope)
+    except Exception as e:
+        ref = _log_error_ref("Delete refused: unit state unavailable", e)
+        return _toast(request, "red", f"Failed to delete: could not check whether the unit is running (ref: {ref})")
+    if running_unit is not None:
+        return _toast(request, "red", f"Stop {running_unit} before deleting its file.")
 
     use_sudo = is_global_scope(scope)
     cmd = f"sudo rm -f {shlex.quote(path)}" if use_sudo else f"rm -f {shlex.quote(path)}"

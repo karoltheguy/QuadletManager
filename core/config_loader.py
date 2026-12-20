@@ -4,6 +4,19 @@ import logging
 
 logger = logging.getLogger("quadlet-manager.config")
 
+
+def _parse_flag(value) -> bool:
+    """Accept a YAML boolean or a 0/1-style int or string."""
+    if isinstance(value, bool):
+        return value
+    return str(value) == "1"
+
+
+def _parse_origin_list(value) -> list[str]:
+    """Accept a YAML list or a comma-separated string of origins."""
+    items = value.split(",") if isinstance(value, str) else (value or [])
+    return [str(item).strip() for item in items if str(item).strip()]
+
 class AppConfig:
     def __init__(self):
         """Initialize AppConfig with default values."""
@@ -24,6 +37,10 @@ class AppConfig:
         # setting is for deployments terminating TLS at a proxy that does not
         # forward X-Forwarded-Proto.
         self.secure_cookies = os.getenv("QUADLET_SECURE_COOKIES") == "1"
+        # Extra browser origins allowed to make state-changing requests (#502),
+        # for a reverse proxy that rewrites Host, as nginx does by default.
+        # The app's own origin, taken from Host, never needs listing.
+        self.allowed_origins = _parse_origin_list(os.getenv("QUADLET_ALLOWED_ORIGINS", ""))
         self._load_from_yaml()
 
     def _apply_config_data(self, data):
@@ -35,26 +52,13 @@ class AppConfig:
         if "poll_frequency" in data:
             self.poll_frequency = int(data["poll_frequency"])
         if "dev_auto_login" in data:
-            # Accept booleans or 0/1 style ints in YAML
-            value = data["dev_auto_login"]
-            if isinstance(value, bool):
-                self.dev_auto_login = value
-            else:
-                self.dev_auto_login = str(value) == "1"
+            self.dev_auto_login = _parse_flag(data["dev_auto_login"])
         if "ssh_strict_host_keys" in data:
-            # Accept booleans or 0/1 style ints in YAML
-            value = data["ssh_strict_host_keys"]
-            if isinstance(value, bool):
-                self.ssh_strict_host_keys = value
-            else:
-                self.ssh_strict_host_keys = str(value) == "1"
+            self.ssh_strict_host_keys = _parse_flag(data["ssh_strict_host_keys"])
         if "secure_cookies" in data:
-            # Accept booleans or 0/1 style ints in YAML
-            value = data["secure_cookies"]
-            if isinstance(value, bool):
-                self.secure_cookies = value
-            else:
-                self.secure_cookies = str(value) == "1"
+            self.secure_cookies = _parse_flag(data["secure_cookies"])
+        if "allowed_origins" in data:
+            self.allowed_origins = _parse_origin_list(data["allowed_origins"])
 
     def _load_from_yaml(self):
         config_path = os.getenv("QUADLET_CONFIG_PATH", "config.yaml")

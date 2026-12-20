@@ -31,7 +31,7 @@ Priority: **P0** (next up) · **P1** (planned) · **P2** (nice to have, no rush)
 | # | Item | Priority | Notes |
 |---|------|----------|-------|
 | 7 | Inspector doesn't use vertical space well | **P1** | Specifically vertical space, likely padding/sizing of the widget stack in the inspector panel. |
-| 8 | Arrow to expand Terminal/Logs to full height | **P1** | Common "maximize pane" pattern; natural to build alongside #9 since both touch the same layout region. |
+| 8 | Arrow to expand Terminal/Logs to full height | **P1** | ✅ Done — implemented as issue **#581** (▲/▼ in the panel header; combines with ◀ and persists across reloads). |
 | 9 | Reduce spacing between Inspector and Editor | **P1** | Part of the same layout pass as #7/#8. |
 | 10 | Expand/Collapse All button for server list | **P2** | Small quality-of-life, low urgency. |
 | 11 | Reorder servers in Containers | **P2** | Needs a persisted order (per-user setting), likely the same mechanism as Monitor's favorite server (#4) and Overview's grid/order preference (#5, #24). Open question: should Containers' server order and Overview's server order be the same preference or independent ones? |

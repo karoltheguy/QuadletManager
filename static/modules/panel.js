@@ -34,6 +34,7 @@ export function fitActiveTerminal() {
 export function toggleBottomPanel() {
     const panel = document.getElementById('bottom-panel');
     if (!panel) return;
+    if (panel.classList.contains('is-maximized')) toggleBottomPanelMaximize(false);
     const isCollapsed = panel.classList.toggle('is-collapsed');
     const body = panel.querySelector('.bottom-panel-body');
     const handle = document.getElementById('bottom-panel-resize-handle');
@@ -61,6 +62,27 @@ export function toggleBottomPanelExpand() {
         const session = _terminalTabs.get(key);
         if (session?.fitAddon) session.fitAddon.fit();
     }
+}
+
+/**
+ * ▲ / ▼: let the panel take the full height of the Containers workspace (#581).
+ * Pass `force` to set the state instead of toggling it. The height variable is
+ * left alone, so restoring brings back whatever height the user had dragged.
+ */
+export function toggleBottomPanelMaximize(force) {
+    const panel = document.getElementById('bottom-panel');
+    if (!panel) return;
+    const maximized = panel.classList.toggle('is-maximized', force);
+    document.body.classList.toggle('bottom-panel-maximized', maximized);
+    localStorage.setItem('qm-bottom-panel-maximized', maximized ? '1' : '0');
+    const btn = document.getElementById('bottom-panel-maximize-btn');
+    if (btn) {
+        btn.title = maximized ? 'Restore panel height' : 'Maximize panel';
+        btn.setAttribute('aria-label', btn.title);
+    }
+    fitActiveTerminal();
+    // Monaco measured 0x0 while hidden; give it the space back.
+    if (!maximized && window.editor) window.editor.layout();
 }
 
 export function switchBottomTab(pane) {
