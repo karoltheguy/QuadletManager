@@ -24,6 +24,7 @@ from services.quadlet_parser import validate_quadlet_syntax, QuadletValidationEr
 from services.remote_fs import ensure_within_quadlet_dir, is_global_scope, quadlet_dir_for_scope, write_remote_file
 from services.systemd_manager import VALID_SCOPES, fetch_unit_states, is_managed_unit, systemctl_action, reload_and_restart
 from services.quadlet_validator import validate_remote
+from services import auto_update
 import services.sync_engine as sync_engine
 from services.sync_engine import parse_mtime
 from core.events_manager import publisher
@@ -749,6 +750,7 @@ async def fetch_quadlet_tree(request: Request, server_id: int, role: str = Depen
             "server_id": server_id,
             "data": data,
             "scanned": scanned,
+            "user_role": role,
         })
     except Exception:
         logger.exception("Error fetching quadlets")
@@ -1010,6 +1012,64 @@ async def api_systemctl_post(
         # doesn't mean the action above failed; #336 owns the root cause.
         ref = _log_error_ref(f"Error fetching systemctl status after '{action}'", e)
         return HTMLResponse(f"Action completed but status could not be read (ref: {ref})")
+
+AUTO_UPDATE_RESPONSES: dict[int | str, dict[str, Any]] = {
+    **AUTH_REDIRECT_RESPONSES,
+    400: {"description": "Unknown scope"},
+    403: {"description": "Viewer role cannot run auto-update"},
+    502: {"description": "podman auto-update failed without a result"},
+}
+
+
+def _auto_update_refusal(scope: str, role: str) -> HTMLResponse | None:
+    if role != "editor":
+        return HTMLResponse("Permission denied", status_code=403)
+    if scope not in auto_update.SCOPES:
+        return HTMLResponse("Invalid scope", status_code=400)
+    return None
+
+
+async def _auto_update_response(request: Request, server_id: int, scope: str, *, dry_run: bool):
+    """Run auto-update and render the preview modal or the results (#519).
+
+    A failure with no result comes back as plain text: the global
+    htmx:responseError handler shows it as a toast, and no Confirm is offered.
+    """
+    try:
+        rows, error = await auto_update.run(server_id, scope, dry_run=dry_run)
+    except SSHCommandError as e:
+        ref = _log_error_ref("podman auto-update failed", e)
+        return HTMLResponse(html.escape(e.stderr) if e.stderr else f"Auto-update failed (ref: {ref})", status_code=502)
+    except Exception as e:
+        ref = _log_error_ref("podman auto-update failed", e)
+        return HTMLResponse(f"Auto-update failed (ref: {ref})", status_code=502)
+    return templates.TemplateResponse(request, "partials/auto_update.html", {
+        "server_id": server_id,
+        "scope": scope,
+        "rows": rows,
+        "pending": [row for row in rows if row["updated"] == "pending"],
+        "error": error,
+        "dry_run": dry_run,
+    })
+
+
+@router.get("/api/auto-update/{server_id}/preview", response_class=HTMLResponse, responses=AUTO_UPDATE_RESPONSES)
+async def api_auto_update_preview(request: Request, server_id: int, scope: str, role: str = Depends(get_current_user_role)):
+    """Dry run: list the units with a pending update and offer to run it."""
+    refusal = _auto_update_refusal(scope, role)
+    if refusal is not None:
+        return refusal
+    return await _auto_update_response(request, server_id, scope, dry_run=True)
+
+
+@router.post("/api/auto-update/{server_id}", response_class=HTMLResponse, responses=AUTO_UPDATE_RESPONSES)
+async def api_auto_update_run(request: Request, server_id: int, scope: str, role: str = Depends(get_current_user_role)):
+    """Real run: podman pulls, restarts and rolls back the units itself."""
+    refusal = _auto_update_refusal(scope, role)
+    if refusal is not None:
+        return refusal
+    return await _auto_update_response(request, server_id, scope, dry_run=False)
+
 
 @router.post("/api/pod-action/{server_id}", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
 async def api_pod_action(

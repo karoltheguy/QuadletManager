@@ -35,8 +35,10 @@ jobs:
     # 30 rather than 20: the podman suite builds a Fedora image and boots
     # systemd in it before the first test runs.
     timeout-minutes: 30
+    # Read only (#505): this job runs freshly bumped dependencies on Dependabot
+    # PRs. The one step that needed write access lives in update-badges.
     permissions:
-      contents: write
+      contents: read
 
     strategy:
       fail-fast: false
@@ -104,6 +106,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # Nothing below pushes or fetches, so keep no token in git config
+          # for the dependencies the suites import (#505).
+          persist-credentials: false
 
       # Only the suites that consume npm's output. `npm ci` runs the
       # postinstall hook, which vendors monaco, xterm and quadlet-lint into
@@ -450,6 +456,16 @@ jobs:
         run: |
           docker compose -f docker-compose.test.yml ${{ matrix.compose_profile }} down -v
 
+      # update-badges runs in its own job and cannot see this leg's step
+      # outcomes, so the outcome rides along with the uploaded results.
+      - name: Record test outcome
+        if: always()
+        env:
+          OUTCOME: ${{ steps.run_tests.outcome }}
+        run: |
+          mkdir -p test-results
+          printf '%s\n' "$OUTCOME" > test-results/outcome
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7
@@ -457,49 +473,69 @@ jobs:
           name: github-${{ matrix.suite }}-test-results
           path: test-results/
 
-      - name: Update badge
-        if: ${{ always() && github.ref == 'refs/heads/main' && contains(fromJson('["unit","integration","e2e","podman"]'), matrix.suite) }}
+  # The only job with write access (#505). It runs no repository code: it
+  # reads each leg's recorded outcome and updates that suite's badge.
+  update-badges:
+    name: Update badges
+    needs: test-github
+    if: ${{ always() && github.server_url == 'https://github.com' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download test results
+        uses: actions/download-artifact@v8
+        with:
+          pattern: github-*-test-results
+          path: results
+
+      - name: Update badges
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SUITE: ${{ matrix.suite }}
-          OUTCOME: ${{ steps.run_tests.outcome }}
           REPO: ${{ github.repository }}
         run: |
-          if [ "$OUTCOME" = "success" ]; then
-            COLOR="brightgreen"; MESSAGE="passing"
-          elif [ "$OUTCOME" = "failure" ]; then
-            COLOR="red"; MESSAGE="failing"
-          else
-            COLOR="lightgrey"; MESSAGE="unknown"
-          fi
-
-          JSON=$(jq -n --arg label "$SUITE" --arg message "$MESSAGE" --arg color "$COLOR" \
-            '{schemaVersion:1, label:$label, message:$message, color:$color}')
-          CONTENT_B64=$(printf '%s' "$JSON" | base64 -w0)
-          API="https://api.github.com/repos/${REPO}/contents/${SUITE}.json"
-
-          for i in 1 2 3 4 5; do
-            SHA=$(curl -sf -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
-              "${API}?ref=badges" | jq -r '.sha // empty' || true)
-
-            BODY=$(jq -n --arg message "Update ${SUITE} badge" --arg content "$CONTENT_B64" --arg branch "badges" --arg sha "$SHA" \
-              'if $sha == "" then {message:$message, content:$content, branch:$branch} else {message:$message, content:$content, branch:$branch, sha:$sha} end')
-
-            HTTP_CODE=$(curl -s -o /tmp/badge-resp.json -w "%{http_code}" -X PUT \
-              -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
-              "${API}" -d "$BODY")
-
-            if [ "$HTTP_CODE" -lt 300 ]; then
-              echo "Badge updated (attempt $i)"
-              break
+          # Only suites that ran and uploaded results get a badge update, as
+          # when this was a step in each leg.
+          for SUITE in unit integration e2e podman; do
+            FILE="results/github-${SUITE}-test-results/outcome"
+            [ -f "$FILE" ] || continue
+            OUTCOME=$(cat "$FILE")
+            if [ "$OUTCOME" = "success" ]; then
+              COLOR="brightgreen"; MESSAGE="passing"
+            elif [ "$OUTCOME" = "failure" ]; then
+              COLOR="red"; MESSAGE="failing"
+            else
+              COLOR="lightgrey"; MESSAGE="unknown"
             fi
 
-            echo "Attempt $i failed with HTTP $HTTP_CODE, retrying..."
-            cat /tmp/badge-resp.json
-            if [ "$i" -eq 5 ]; then
-              echo "::warning::Failed to update ${SUITE} badge after 5 attempts"
-            fi
-            sleep $((i * 2))
+            JSON=$(jq -n --arg label "$SUITE" --arg message "$MESSAGE" --arg color "$COLOR" \
+              '{schemaVersion:1, label:$label, message:$message, color:$color}')
+            CONTENT_B64=$(printf '%s' "$JSON" | base64 -w0)
+            API="https://api.github.com/repos/${REPO}/contents/${SUITE}.json"
+
+            for i in 1 2 3 4 5; do
+              SHA=$(curl -sf -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+                "${API}?ref=badges" | jq -r '.sha // empty' || true)
+
+              BODY=$(jq -n --arg message "Update ${SUITE} badge" --arg content "$CONTENT_B64" --arg branch "badges" --arg sha "$SHA" \
+                'if $sha == "" then {message:$message, content:$content, branch:$branch} else {message:$message, content:$content, branch:$branch, sha:$sha} end')
+
+              HTTP_CODE=$(curl -s -o /tmp/badge-resp.json -w "%{http_code}" -X PUT \
+                -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+                "${API}" -d "$BODY")
+
+              if [ "$HTTP_CODE" -lt 300 ]; then
+                echo "Badge updated (attempt $i)"
+                break
+              fi
+
+              echo "Attempt $i failed with HTTP $HTTP_CODE, retrying..."
+              cat /tmp/badge-resp.json
+              if [ "$i" -eq 5 ]; then
+                echo "::warning::Failed to update ${SUITE} badge after 5 attempts"
+              fi
+              sleep $((i * 2))
+            done
           done
 
   # ==========================================
