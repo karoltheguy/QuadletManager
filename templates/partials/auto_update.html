@@ -1,0 +1,56 @@
+{# podman auto-update for one server and scope (#519). The dry run renders the
+   whole modal; the real run renders only its body, swapped into #auto-update-body. #}
+{% macro results_table(rows) %}
+<div class="auto-update-table-wrap"><table class="auto-update-table">
+    <thead><tr><th>Unit</th><th>Container</th><th>Image</th><th>Policy</th><th>Updated</th></tr></thead>
+    <tbody>
+        {% for row in rows %}
+        <tr class="auto-update-{{ row.updated|replace(' ', '-') }}">
+            <td>{{ row.unit }}</td><td>{{ row.container }}</td><td>{{ row.image }}</td><td>{{ row.policy }}</td><td>{{ row.updated }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table></div>
+{% endmacro %}
+
+{% macro body() %}
+{% if error %}<p class="auto-update-error">{{ error }}</p>{% endif %}
+{% if not rows %}
+<p>No units in the {{ scope }} scope use <code>AutoUpdate=</code>, so there is nothing to update.</p>
+{% elif dry_run and not pending %}
+<p>Everything in the {{ scope }} scope is up to date.</p>
+{{ results_table(rows) }}
+{% elif dry_run %}
+<p>{{ pending|length }} unit(s) have a pending update. Only units whose quadlet sets <code>AutoUpdate=</code> take part; podman restarts each updated unit and rolls it back if it fails to start.</p>
+{{ results_table(rows) }}
+{% else %}
+<p>Auto-update finished for the {{ scope }} scope.</p>
+{{ results_table(rows) }}
+{% endif %}
+{% endmacro %}
+
+{% if dry_run %}
+<div id="auto-update-modal" class="modal-overlay">
+    <div class="modal-content modal-wide">
+        <h2 class="panel-title mb-4">Auto-update ({{ scope }} scope)</h2>
+        <div id="auto-update-body">{{ body() }}</div>
+        <p class="text-muted text-xs mt-2">Only units whose quadlet sets <code>AutoUpdate=registry</code> or <code>AutoUpdate=local</code> are checked.</p>
+        <div id="auto-update-actions" class="flex justify-end space-x-2 mt-6">
+            <button type="button" class="btn btn-secondary" data-action="dismiss-modal">Close</button>
+            {% if pending and not error %}
+            <button type="button" class="btn btn-primary"
+                    hx-post="/api/auto-update/{{ server_id }}?scope={{ scope }}"
+                    hx-target="#auto-update-body"
+                    hx-swap="innerHTML"
+                    hx-disabled-elt="this">Update {{ pending|length }} unit(s)</button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% else %}
+{{ body() }}
+{# The run is done: drop the Confirm button so it cannot run twice. #}
+<div id="auto-update-actions" class="flex justify-end space-x-2 mt-6" hx-swap-oob="true">
+    <button type="button" class="btn btn-secondary" data-action="dismiss-modal">Close</button>
+</div>
+{% endif %}
