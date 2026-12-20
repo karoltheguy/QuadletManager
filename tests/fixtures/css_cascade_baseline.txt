@@ -22,6 +22,10 @@
 .add-server-form { display: flex; flex-direction: column; gap: 0.75rem; }
 .add-server-form, #admin-root { max-width: var(--settings-control-max, 26rem); }
 .app-container { display: flex; flex-direction: column; width: 100%; flex: 1; overflow: hidden; padding-top: 1.25rem; }
+.auto-update-failed td, .auto-update-rolled-back td, .auto-update-error { color: var(--danger); }
+.auto-update-table th, .auto-update-table td { text-align: left; padding: 0.25rem 0.5rem; white-space: nowrap; }
+.auto-update-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.auto-update-table-wrap { overflow-x: auto; }
 .badge-role { display: inline-block; background-color: var(--bg-base); box-shadow: var(--shadow-inset); color: var(--text-primary); padding: 0.25rem 0.7rem; border-radius: 999px; font-size: 0.7rem; letter-spacing: 0.04em; }
 .block { display: block; }
 .border-b { border-bottom: 1px solid var(--border-color); }
@@ -152,6 +156,7 @@
 .mb-2 { margin-bottom: 0.5rem; }
 .mb-4 { margin-bottom: 1rem; }
 .modal-content { padding: 1.5rem; width: 33%; background-color: var(--bg-surface); border: none; border-radius: var(--radius-lg); box-shadow: var(--shadow-raised); }
+.modal-content.modal-wide { width: min(56rem, calc(100vw - 2rem)); }
 .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; z-index: 50; backdrop-filter: blur(4px); animation: fadeIn 0.2s ease-out; }
 .mode-pref-row { margin-bottom: 0.75rem; }
 .monitor-chart + .monitor-chart { margin-top: var(--monitor-section-gap); }
@@ -260,6 +265,8 @@
 .resize-handle { flex-shrink: 0; cursor: col-resize; position: relative; transition: background-color 0.15s ease; z-index: 10; background: transparent; width: 4px; }
 .resize-handle::after { content: ''; position: absolute; inset: 0 -3px; }
 .resize-handle:hover, .resize-handle.dragging { background: var(--brand-primary); border-radius: 999px; box-shadow: none; }
+.scope-auto-update-btn { opacity: 0.55; width: 20px; height: 20px; border-radius: 4px; border: none; background: transparent; color: var(--text-primary); cursor: pointer; font-size: 0.85rem; line-height: 1; padding: 0; transition: opacity 0.15s ease, background-color 0.15s ease; }
+.scope-header:hover .scope-auto-update-btn, .scope-auto-update-btn:focus-visible { opacity: 1; background-color: rgba(20, 184, 166, 0.15); }
 .section-title { font-size: 1rem; font-weight: 600; color: var(--text-primary); }
 .seg-btn { padding: 0.3rem 0.85rem; border-radius: calc(var(--radius-md) - 3px); border: none; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 0.8rem; font-weight: 500; transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
 .seg-btn.active { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-raised-sm); }

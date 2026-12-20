@@ -58,6 +58,11 @@
 # List running containers. Also the only shape this call site emits.
 %AGENT% ALL=(ALL) NOPASSWD: /usr/bin/podman ps --format json
 
+# Check for and apply image updates in the global scope (#519). Exact shapes,
+# so no other option can be added.
+%AGENT% ALL=(ALL) NOPASSWD: /usr/bin/podman auto-update --dry-run --format json
+%AGENT% ALL=(ALL) NOPASSWD: /usr/bin/podman auto-update --format json
+
 # Drive global-scope pods.
 %AGENT% ALL=(ALL) NOPASSWD: /usr/bin/podman pod start *
 %AGENT% ALL=(ALL) NOPASSWD: /usr/bin/podman pod stop *
