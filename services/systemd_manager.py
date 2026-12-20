@@ -1,6 +1,8 @@
 import logging
 import re
 import shlex
+from core.database import get_db_connection
+from services.quadlet_naming import unit_name_for
 from services.ssh_manager import pool
 from services.remote_fs import is_global_scope
 
@@ -9,7 +11,10 @@ logger = logging.getLogger("quadlet-manager.systemd")
 
 # Allowlist for systemd unit names (supports template instances like foo@bar.service).
 # Anything outside this set is rejected before the value ever reaches a shell.
-_UNIT_NAME_RE = re.compile(r"^[a-zA-Z0-9_@\-\.:\\]+$")
+# The first character must be alphanumeric so a name is never read as an
+# option, and \Z rather than $ so a trailing newline is not accepted.
+_UNIT_NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_@\-\.:\\]*\Z")
+VALID_SCOPES = frozenset({"global", "user"})
 
 # Rootless podman (and rootless `systemctl --user`) over non-interactive SSH
 # needs XDG_RUNTIME_DIR so it can locate the user session (socket, cgroup
@@ -120,6 +125,9 @@ async def systemctl_action(server_id: int, action: str, unit_name: str, scope: s
     allowed_actions = ['start', 'stop', 'restart', 'status', 'daemon-reload']
     if action not in allowed_actions:
         raise ValueError(f"Invalid systemctl action: {action}")
+    # Anything but 'user' would otherwise fall through to sudo.
+    if scope not in VALID_SCOPES:
+        raise ValueError(f"Invalid scope: {scope!r}")
         
     use_sudo = is_global_scope(scope)
     cmd_prefix = "systemctl"
@@ -130,7 +138,7 @@ async def systemctl_action(server_id: int, action: str, unit_name: str, scope: s
     if action != 'daemon-reload' and unit_name:
         if not _UNIT_NAME_RE.match(unit_name):
             raise ValueError(f"Invalid unit name: {unit_name!r}")
-        cmd += f" {shlex.quote(unit_name)}"
+        cmd += f" -- {shlex.quote(unit_name)}"
 
     try:
         logger.info(f"Running '{cmd}' on server_id={server_id} (sudo={use_sudo})")
@@ -142,6 +150,25 @@ async def systemctl_action(server_id: int, action: str, unit_name: str, scope: s
         logger.exception("Systemctl action failed")
         # Re-raise to let the API handle the HTTP 500
         raise
+
+def _template_of(unit_name: str) -> str:
+    """Map an instance such as ``web@1.service`` to its template ``web@.service``."""
+    prefix, at, rest = unit_name.partition("@")
+    if not at:
+        return unit_name
+    return f"{prefix}@.{rest.rsplit('.', 1)[-1]}"
+
+
+async def is_managed_unit(server_id: int, unit_name: str, scope: str) -> bool:
+    """True if a quadlet in the inventory for this server and scope generates the unit (#503)."""
+    async with get_db_connection() as db, db.execute(
+        "SELECT file_path FROM quadlets WHERE server_id = ? AND scope = ?",
+        (server_id, scope),
+    ) as cursor:
+        rows = await cursor.fetchall()
+    managed = {unit_name_for(row[0].rsplit("/", 1)[-1]) for row in rows}
+    return unit_name in managed or _template_of(unit_name) in managed
+
 
 async def reload_and_restart(server_id: int, unit_name: str, scope: str = 'global'):
     """Trigger daemon-reload then restart a unit.

@@ -56,10 +56,10 @@ it executes. Probing the prefix alone reports a denial that does not happen.
 | Probe | Call site | Notes |
 |---|---|---|
 | `/usr/bin/systemctl daemon-reload` | `services/systemd_manager.py` `systemctl_action` | after every write |
-| `/usr/bin/systemctl start e2e-probe.service` | `services/systemd_manager.py` `systemctl_action` | |
-| `/usr/bin/systemctl stop e2e-probe.service` | `services/systemd_manager.py` `systemctl_action` | |
-| `/usr/bin/systemctl restart e2e-probe.service` | `services/systemd_manager.py` `systemctl_action` | |
-| `/usr/bin/systemctl status e2e-probe.service` | `services/systemd_manager.py` `systemctl_action` | |
+| `/usr/bin/systemctl start -- e2e-probe.service` | `services/systemd_manager.py` `systemctl_action` | |
+| `/usr/bin/systemctl stop -- e2e-probe.service` | `services/systemd_manager.py` `systemctl_action` | |
+| `/usr/bin/systemctl restart -- e2e-probe.service` | `services/systemd_manager.py` `systemctl_action` | |
+| `/usr/bin/systemctl status -- e2e-probe.service` | `services/systemd_manager.py` `systemctl_action` | |
 | `/usr/bin/journalctl -u e2e-probe.service` | `scripts/podman-e2e.sh` logs | |
 | `/usr/bin/tee /etc/containers/systemd/e2e-probe.container` | `services/remote_fs.py` `write_remote_file` | the only write path |
 | `/usr/bin/podman stats --no-stream --format json e2e-probe` | `services/stats_engine.py` `_build_podman_commands` plus the caller | prefix plus appended args |
