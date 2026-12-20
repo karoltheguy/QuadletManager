@@ -23,6 +23,7 @@ from services.quadlet_parser import validate_quadlet_syntax, QuadletValidationEr
 from services.remote_fs import ensure_within_quadlet_dir, is_global_scope, quadlet_dir_for_scope, write_remote_file
 from services.systemd_manager import systemctl_action, reload_and_restart
 from services.quadlet_validator import validate_remote
+from services.image_update import container_image, pullable, pull_image
 import services.sync_engine as sync_engine
 from services.sync_engine import parse_mtime
 from core.events_manager import publisher
@@ -767,7 +768,8 @@ async def fetch_file(request: Request, server_id: int, path: str, scope: str, na
         unit_name = unit_name_for(name)
         quadlet_type = quadlet_type_of(name)
         pod_name = base_name if quadlet_type == 'pod' else None
-        
+        image = container_image(content) if quadlet_type == 'container' else None
+
         status_url = f"/api/systemctl/status/{server_id}?unit={unit_name}&scope={scope}"
         
         return templates.TemplateResponse(request, "partials/editor_pane.html", {
@@ -780,7 +782,9 @@ async def fetch_file(request: Request, server_id: int, path: str, scope: str, na
             "status_url": status_url,
             "user_role": role,
             "quadlet_type": quadlet_type,
-            "pod_name": pod_name
+            "pod_name": pod_name,
+            "image": image,
+            "image_pullable": pullable(image),
         })
     except Exception:
         logger.exception("Error fetching file")
@@ -929,6 +933,65 @@ async def api_systemctl_post(
         # doesn't mean the action above failed; #336 owns the root cause.
         ref = _log_error_ref(f"Error fetching systemctl status after '{action}'", e)
         return HTMLResponse(f"Action completed but status could not be read (ref: {ref})")
+
+def _update_image_refusal(path: str, scope: str, role: str) -> HTMLResponse | None:
+    """Refuse an update before anything runs on the server (#518)."""
+    if role != "editor":
+        return HTMLResponse("Permission denied", status_code=403)
+    if scope not in ("global", "user"):
+        return HTMLResponse("Invalid scope", status_code=400)
+    try:
+        ensure_within_quadlet_dir(path, scope)
+    except ValueError:
+        return HTMLResponse("Path is outside the quadlet directory", status_code=400)
+    if quadlet_type_of(path.rsplit("/", 1)[-1]) != "container":
+        return HTMLResponse("Only container quadlets can be updated", status_code=400)
+    return None
+
+
+@router.post("/api/update-image/{server_id}", response_class=HTMLResponse, responses=EDITOR_PATH_CONFINED_RESPONSES)
+async def api_update_image(
+    request: Request,
+    server_id: int,
+    path: str,
+    scope: str,
+    role: str = Depends(get_current_user_role)
+):
+    """Pull the latest image of a container quadlet, then restart its unit (#518).
+
+    The image is read from the file on the server, never taken from the
+    client. A failed pull leaves the unit running as it was.
+    """
+    refusal = _update_image_refusal(path, scope, role)
+    if refusal is not None:
+        return refusal
+    unit = unit_name_for(path.rsplit("/", 1)[-1])
+    try:
+        content = await pool.execute_command(server_id, f"cat {shlex.quote(path)}", use_sudo=is_global_scope(scope))
+        image = container_image(content)
+        if not pullable(image):
+            return HTMLResponse("This container has no image to pull", status_code=400)
+        await pull_image(server_id, image, scope)
+        await systemctl_action(server_id, "restart", unit, scope)
+        session = await _get_session(request)
+        await record_container_event(
+            server_id, base_name_of(unit), "restart",
+            triggered_by=session["username"], details=f"Updated image {image}",
+        )
+    except SSHCommandError as e:
+        ref = _log_error_ref("Image update failed", e)
+        message = html.escape(e.stderr) if e.stderr else f"Update failed (ref: {ref})"
+        return HTMLResponse(message, status_code=502)
+    except Exception as e:
+        ref = _log_error_ref("Image update failed", e)
+        return HTMLResponse(f"Update failed (ref: {ref})", status_code=500)
+
+    try:
+        return HTMLResponse(await systemctl_action(server_id, "status", unit, scope))
+    except SSHCommandError as e:
+        ref = _log_error_ref("Error fetching systemctl status after image update", e)
+        return HTMLResponse(f"Updated, but status could not be read (ref: {ref})")
+
 
 @router.post("/api/pod-action/{server_id}", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
 async def api_pod_action(

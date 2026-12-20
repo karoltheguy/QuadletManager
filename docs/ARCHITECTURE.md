@@ -838,6 +838,7 @@ flowchart TD
 |--------|------|-------------|
 | GET | `/api/systemctl/status/{server_id}` | Get unit status |
 | POST | `/api/systemctl/{server_id}` | Execute action (start/stop/restart) |
+| POST | `/api/update-image/{server_id}` | Pull the latest image of a `.container` quadlet, then restart its unit (#518) |
 | POST | `/api/pod-action/{server_id}` | Execute pod action (`podman pod start/stop/restart`) |
 
 ### Monitoring & Events Endpoints
