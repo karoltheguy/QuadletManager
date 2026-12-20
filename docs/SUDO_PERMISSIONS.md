@@ -63,7 +63,7 @@ it executes. Probing the prefix alone reports a denial that does not happen.
 | `/usr/bin/journalctl -u e2e-probe.service` | `scripts/podman-e2e.sh` logs | |
 | `/usr/bin/tee /etc/containers/systemd/e2e-probe.container` | `services/remote_fs.py` `write_remote_file` | the only write path |
 | `/usr/bin/podman stats --no-stream --format json e2e-probe` | `services/stats_engine.py` `_build_podman_commands` plus the caller | prefix plus appended args |
-| `/usr/bin/systemctl show e2e-probe.service --property=Id,LoadState,ActiveState,SubState,NRestarts` | `services/systemd_manager.py` `build_unit_state_command`, reused by `services/stats_engine.py` | unit state, Monitor |
+| `/usr/bin/systemctl show e2e-probe.service --property=Id,LoadState,ActiveState,SubState,NRestarts` | `services/systemd_manager.py` `build_unit_state_command`, reused by `services/stats_engine.py` and `api/routes.py` `delete_file` | unit state, Monitor, delete check |
 | `/usr/bin/find /etc/containers/systemd -type f -maxdepth 1` | `services/tree_scanner.py` | listing the tree |
 | `/usr/bin/cat /etc/containers/systemd/e2e-probe.container` | `api/routes.py` | opening a quadlet |
 | `/usr/bin/stat -c %Y /etc/containers/systemd/e2e-probe.container` | `api/routes.py` | single path, save-time change check |

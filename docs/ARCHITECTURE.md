@@ -830,7 +830,7 @@ flowchart TD
 | POST | `/api/save` | Save file content |
 | POST | `/api/validate/{server_id}` | Validate content via remote Quadlet dry-run (JSON) |
 | POST | `/api/create` | Create new quadlet |
-| DELETE | `/api/files` | Delete file |
+| DELETE | `/api/files` | Delete file; refused while its container or pod unit is running (#531) |
 
 ### Systemctl Endpoints
 
