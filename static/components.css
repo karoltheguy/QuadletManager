@@ -446,6 +446,15 @@ ul { list-style: none; }
     box-shadow: var(--shadow-raised);
 }
 
+/* Auto-update results (#519): the table can be wider than the modal */
+.auto-update-table-wrap { overflow-x: auto; }
+.auto-update-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.auto-update-table th,
+.auto-update-table td { text-align: left; padding: 0.25rem 0.5rem; white-space: nowrap; }
+.auto-update-failed td,
+.auto-update-rolled-back td,
+.auto-update-error { color: var(--danger); }
+
 /* Light-theme status dot tweaks — the default glow is too hot on light bg */
 :root[data-theme="light"] .status-dot.dot-running {
     box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15);

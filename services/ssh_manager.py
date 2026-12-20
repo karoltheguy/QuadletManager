@@ -16,11 +16,16 @@ class SSHCommandError(Exception):
     failure without parsing the message string.
     """
 
-    def __init__(self, message: str, exit_status: int = None, stderr: str = None):
-        """Initialize SSHCommandError with an error message and optional exit code/stderr."""
+    def __init__(self, message: str, exit_status: int = None, stderr: str = None, stdout: str = None):
+        """Initialize SSHCommandError with an error message and optional exit code, stderr and stdout.
+
+        stdout matters for commands such as `podman auto-update` that exit
+        non-zero yet still print a usable result.
+        """
         super().__init__(message)
         self.exit_status = exit_status
         self.stderr = stderr
+        self.stdout = stdout
 
 
 class SSHTimeoutError(SSHCommandError):
@@ -263,7 +268,7 @@ class SSHConnectionPool:
                     logger.exception(f"Command '{command}' failed on server {server_id}: {exc.stderr}")
                     raise SSHCommandError(
                         f"Command execution failed: {exc.stderr}",
-                        exit_status=exc.exit_status, stderr=exc.stderr
+                        exit_status=exc.exit_status, stderr=exc.stderr, stdout=exc.stdout
                     ) from exc
                 except asyncssh.ChannelOpenError:
                     # The SSH connection is alive at the TCP level but the server
