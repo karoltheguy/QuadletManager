@@ -23,6 +23,7 @@ PANEL_EXPORT_FUNCTIONS = [
     "fitActiveTerminal",
     "toggleBottomPanel",
     "toggleBottomPanelExpand",
+    "toggleBottomPanelMaximize",
     "switchBottomTab",
     "initResizableHandles",
     "initPanel",

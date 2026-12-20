@@ -174,6 +174,15 @@
     content: '\25B6'; /* ▶ — restore editor alignment */
 }
 
+/* Maximize toggle icon — ▲ to fill the workspace height, ▼ to restore */
+#bottom-panel-maximize-btn::after {
+    content: '\25B2'; /* ▲ */
+    font-size: 0.65rem;
+}
+#bottom-panel.is-maximized #bottom-panel-maximize-btn::after {
+    content: '\25BC'; /* ▼ */
+}
+
 /* Hide bottom panel and its handle on all non-containers views */
 body.view-overview #bottom-panel,
 body.view-overview #bottom-panel-resize-handle,

@@ -286,6 +286,24 @@ body.bottom-panel-expanded #navigator {
     grid-row: 1;
 }
 
+/* Maximized (#581): the panel spans both rows and the editor/inspector row is
+   hidden, not removed, so Monaco keeps its model. --bottom-panel-height is not
+   touched, which is what lets restore return to the previous height. */
+body.view-containers #bottom-panel.is-maximized {
+    grid-row: 1 / 3;
+    height: auto;
+}
+body.view-containers.bottom-panel-maximized .workspace-row,
+body.view-containers.bottom-panel-maximized #bottom-panel-resize-handle {
+    display: none;
+}
+
+/* Maximized + expanded: the panel fills everything below the top bar */
+body.view-containers.bottom-panel-maximized.bottom-panel-expanded #navigator,
+body.view-containers.bottom-panel-maximized.bottom-panel-expanded #resize-handle-left {
+    display: none;
+}
+
 /* ── Raised panel chrome — applies across every view ── */
 #navigator,
 #inspector,
