@@ -20,7 +20,7 @@ async def test_systemctl_action_global(mock_pool):
     mock_pool.execute_command.return_value = "success"
     res = await systemctl_action(1, "start", "nginx.service", scope="global")
     assert res == "success"
-    mock_pool.execute_command.assert_called_once_with(1, "systemctl start nginx.service", use_sudo=True)
+    mock_pool.execute_command.assert_called_once_with(1, "systemctl start -- nginx.service", use_sudo=True)
 
 @pytest.mark.asyncio
 @pytest.mark.unit
@@ -28,7 +28,7 @@ async def test_systemctl_action_user(mock_pool):
     mock_pool.execute_command.return_value = "success"
     res = await systemctl_action(1, "stop", "nginx.service", scope="user")
     assert res == "success"
-    mock_pool.execute_command.assert_called_once_with(1, f"{ROOTLESS_ENV_PREFIX} systemctl --user stop nginx.service", use_sudo=False)
+    mock_pool.execute_command.assert_called_once_with(1, f"{ROOTLESS_ENV_PREFIX} systemctl --user stop -- nginx.service", use_sudo=False)
 
 @pytest.mark.asyncio
 @pytest.mark.unit
@@ -43,7 +43,7 @@ async def test_systemctl_action_quotes_template_instance(mock_pool):
     mock_pool.execute_command.return_value = "success"
     await systemctl_action(1, "status", "foo@bar.service", scope="user")
     mock_pool.execute_command.assert_called_once_with(
-        1, f"{ROOTLESS_ENV_PREFIX} systemctl --user status foo@bar.service", use_sudo=False
+        1, f"{ROOTLESS_ENV_PREFIX} systemctl --user status -- foo@bar.service", use_sudo=False
     )
 
 @pytest.mark.asyncio
