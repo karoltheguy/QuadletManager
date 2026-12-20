@@ -40,9 +40,10 @@ def _duplicate(name: str) -> SnippetError:
 
 
 async def list_snippets() -> list[dict]:
-    async with get_db_connection() as db:
-        async with db.execute("SELECT id, name, section, content FROM snippets ORDER BY section, name") as cur:
-            rows = await cur.fetchall()
+    async with get_db_connection() as db, db.execute(
+        "SELECT id, name, section, content FROM snippets ORDER BY section, name"
+    ) as cur:
+        rows = await cur.fetchall()
     return [{"id": r[0], "name": r[1], "section": r[2], "content": r[3]} for r in rows]
 
 
