@@ -15,6 +15,7 @@ from api.routes import (
 from api.routes import router as web_router
 from core.crypto import ensure_master_key
 from core.database import init_db
+from core.origin_check import OriginCheckMiddleware
 from core.security_headers import build_csp, generate_nonce
 from core.version import get_version
 from services.container_events import container_events_cleanup_loop
@@ -90,6 +91,7 @@ async def lifespan(app: FastAPI):
     await pool.close_all()
 
 app = FastAPI(title="QuadletManager Dashboard", lifespan=lifespan)
+app.add_middleware(OriginCheckMiddleware)
 
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
