@@ -38,8 +38,8 @@ async def test_systemctl_status_returns_body_for_inactive_and_failed_units(mock_
     response = await api_systemctl_status(
         server_id=1,
         unit="unit.service",
-        scope="system",
-        role="viewer",
+        scope="global",
+        role="editor",
     )
 
     assert response.status_code == 200

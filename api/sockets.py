@@ -12,7 +12,9 @@ logger = logging.getLogger("quadlet-manager.sockets")
 
 # Allowlist for systemd unit names (supports template instances like foo@bar.service).
 # \Z rather than $ so a trailing newline is not accepted.
-_UNIT_NAME_RE = re.compile(r"^[a-zA-Z0-9_@\-\.:\\]+\Z")
+# The first character must be alphanumeric: `journalctl -u` takes its value
+# from the next argument, so it cannot be fenced off with `--`.
+_UNIT_NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_@\-\.:\\]*\Z")
 # Allowlist for podman container names/ids. The first character must be
 # alphanumeric (as podman itself requires) so a name can never start with a
 # hyphen and be parsed as an option by the commands we build below.

@@ -73,7 +73,8 @@ async def test_viewer_cannot_systemctl_post():
     role = "viewer"
 
     # viewer can check status (action="status")
-    with patch('api.routes.systemctl_action', new_callable=AsyncMock) as mock_action:
+    with patch('api.routes.systemctl_action', new_callable=AsyncMock) as mock_action, \
+            patch('api.routes.is_managed_unit', new_callable=AsyncMock, return_value=True):
         mock_action.return_value = "fake status"
         mock_request = MagicMock()
         response = await api_systemctl_post(
