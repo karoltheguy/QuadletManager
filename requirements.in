@@ -8,13 +8,13 @@
 #       --output-file requirements.txt requirements.in
 #   pip-compile --generate-hashes --allow-unsafe --strip-extras \
 #       -c requirements.txt --output-file requirements-test.txt requirements-test.in
-fastapi>=0.166.0
-uvicorn[standard]>=0.56.0
+fastapi>=0.168.1
+uvicorn[standard]>=0.58.0
 asyncssh>=2.24.2
 cryptography>=51.0.1
 aiosqlite>=0.22.1
 jinja2>=3.1.6
-pyyaml>=6.0.4
+pyyaml>=6.0.5
 python-multipart>=0.0.34
 itsdangerous>=2.2.0
 argon2-cffi>=25.1.0
