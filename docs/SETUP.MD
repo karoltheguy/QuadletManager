@@ -69,6 +69,11 @@ quadlet-agent ALL=(ALL) NOPASSWD: /usr/bin/podman stats *
 # List running containers. Also the only shape this call site emits.
 quadlet-agent ALL=(ALL) NOPASSWD: /usr/bin/podman ps --format json
 
+# Check for and apply image updates in the global scope (#519). Exact shapes,
+# so no other option can be added.
+quadlet-agent ALL=(ALL) NOPASSWD: /usr/bin/podman auto-update --dry-run --format json
+quadlet-agent ALL=(ALL) NOPASSWD: /usr/bin/podman auto-update --format json
+
 # Pull the latest image of a global-scope container before restarting it (#518).
 quadlet-agent ALL=(ALL) NOPASSWD: /usr/bin/podman pull -- *
 

@@ -56,14 +56,14 @@ it executes. Probing the prefix alone reports a denial that does not happen.
 | Probe | Call site | Notes |
 |---|---|---|
 | `/usr/bin/systemctl daemon-reload` | `services/systemd_manager.py` `systemctl_action` | after every write |
-| `/usr/bin/systemctl start e2e-probe.service` | `services/systemd_manager.py` `systemctl_action` | |
-| `/usr/bin/systemctl stop e2e-probe.service` | `services/systemd_manager.py` `systemctl_action` | |
-| `/usr/bin/systemctl restart e2e-probe.service` | `services/systemd_manager.py` `systemctl_action` | |
-| `/usr/bin/systemctl status e2e-probe.service` | `services/systemd_manager.py` `systemctl_action` | |
+| `/usr/bin/systemctl start -- e2e-probe.service` | `services/systemd_manager.py` `systemctl_action` | |
+| `/usr/bin/systemctl stop -- e2e-probe.service` | `services/systemd_manager.py` `systemctl_action` | |
+| `/usr/bin/systemctl restart -- e2e-probe.service` | `services/systemd_manager.py` `systemctl_action` | |
+| `/usr/bin/systemctl status -- e2e-probe.service` | `services/systemd_manager.py` `systemctl_action` | |
 | `/usr/bin/journalctl -u e2e-probe.service` | `scripts/podman-e2e.sh` logs | |
 | `/usr/bin/tee /etc/containers/systemd/e2e-probe.container` | `services/remote_fs.py` `write_remote_file` | the only write path |
 | `/usr/bin/podman stats --no-stream --format json e2e-probe` | `services/stats_engine.py` `_build_podman_commands` plus the caller | prefix plus appended args |
-| `/usr/bin/systemctl show e2e-probe.service --property=Id,LoadState,ActiveState,SubState,NRestarts` | `services/systemd_manager.py` `build_unit_state_command`, reused by `services/stats_engine.py` | unit state, Monitor |
+| `/usr/bin/systemctl show e2e-probe.service --property=Id,LoadState,ActiveState,SubState,NRestarts` | `services/systemd_manager.py` `build_unit_state_command`, reused by `services/stats_engine.py` and `api/routes.py` `delete_file` | unit state, Monitor, delete check |
 | `/usr/bin/find /etc/containers/systemd -type f -maxdepth 1` | `services/tree_scanner.py` | listing the tree |
 | `/usr/bin/cat /etc/containers/systemd/e2e-probe.container` | `api/routes.py` | opening a quadlet |
 | `/usr/bin/stat -c %Y /etc/containers/systemd/e2e-probe.container` | `api/routes.py` | single path, save-time change check |
@@ -71,6 +71,8 @@ it executes. Probing the prefix alone reports a denial that does not happen.
 | `/usr/bin/mkdir -p /etc/containers/systemd` | `api/routes.py` | first write to an empty host |
 | `/usr/bin/rm -f /etc/containers/systemd/e2e-probe.container` | `api/routes.py` | deleting a quadlet |
 | `/usr/bin/podman ps --format json` | `services/stats_engine.py` `_build_podman_commands` | Monitor container list |
+| `/usr/bin/podman auto-update --dry-run --format json` | `services/auto_update.py` `build_command` | auto-update preview |
+| `/usr/bin/podman auto-update --format json` | `services/auto_update.py` `build_command` | auto-update run |
 | `/usr/bin/podman pull -- docker.io/library/nginx:latest` | `services/image_update.py` `pull_image` | Update button on a container quadlet |
 | `/usr/bin/podman pod start e2e-probe` | `api/routes.py` | pod actions |
 | `/usr/bin/podman pod stop e2e-probe` | `api/routes.py` | |

@@ -111,7 +111,7 @@ async def test_update_restarts_after_the_pull_and_shows_status(remote, events):
     response = await _update()
 
     order = [c[0] for c in remote.calls if c in remote.commands("pull") + remote.commands("restart")]
-    assert order == [f"podman pull -- {IMAGE}", "systemctl restart web.service"]
+    assert order == [f"podman pull -- {IMAGE}", "systemctl restart -- web.service"]
     assert b"active (running)" in response.body
 
 

@@ -93,6 +93,28 @@
     background-color: rgba(20, 184, 166, 0.15);
 }
 
+/* Auto-update icon on each scope header (#519), styled like the "+" above */
+.scope-auto-update-btn {
+    opacity: 0.55;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    cursor: pointer;
+    font-size: 0.85rem;
+    line-height: 1;
+    padding: 0;
+    transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.scope-header:hover .scope-auto-update-btn,
+.scope-auto-update-btn:focus-visible {
+    opacity: 1;
+    background-color: rgba(20, 184, 166, 0.15);
+}
+
 /* ── Server Collapse Toggle ──────────────────────────────── */
 .server-row-toggle {
     display: flex;

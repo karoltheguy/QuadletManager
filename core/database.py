@@ -10,7 +10,7 @@ DATABASE_PATH = os.environ.get("QUADLET_DB_PATH", "quadlets.db")
 
 # Baseline squash: version 1 was the baseline schema. Bump this whenever a new
 # entry is appended to _MIGRATIONS.
-_SCHEMA_VERSION = 5
+_SCHEMA_VERSION = 6
 
 
 def _is_duplicate_column_error(exc: Exception) -> bool:
@@ -308,12 +308,35 @@ async def _migration_005_users_session_version(db):
     ])
 
 
+async def _migration_006_snippets(db):
+    """Add the snippets table and seed one example (#576).
+
+    The seed lives here, not in a startup INSERT OR IGNORE, so it runs once:
+    a user who edits or deletes it keeps that change across restarts.
+    """
+    from core.snippets import SEED_CONTENT, SEED_NAME
+
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS snippets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE,
+            section TEXT NOT NULL,
+            content TEXT NOT NULL
+        )
+    """)
+    await db.execute(
+        "INSERT OR IGNORE INTO snippets (name, section, content) VALUES (?, 'Container', ?)",
+        (SEED_NAME, SEED_CONTENT),
+    )
+
+
 _MIGRATIONS = [
     _migration_001_baseline,
     _migration_002_unit_state,
     _migration_003_quadlets_unique_index,
     _migration_004_servers_last_reconciled,
     _migration_005_users_session_version,
+    _migration_006_snippets,
 ]
 
 

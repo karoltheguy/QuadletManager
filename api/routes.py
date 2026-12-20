@@ -16,17 +16,20 @@ import time
 
 import aiosqlite
 from core.database import get_db_connection
+from core import snippets
 from core.crypto import encrypt_private_key
 from api.sockets import stream_logs_over_websocket, exec_terminal_over_websocket
 from services.ssh_manager import pool, SSHCommandError
 from services.quadlet_parser import validate_quadlet_syntax, QuadletValidationError
 from services.remote_fs import ensure_within_quadlet_dir, is_global_scope, quadlet_dir_for_scope, write_remote_file
-from services.systemd_manager import systemctl_action, reload_and_restart
+from services.systemd_manager import VALID_SCOPES, fetch_unit_states, is_managed_unit, systemctl_action, reload_and_restart
 from services.quadlet_validator import validate_remote
+from services import auto_update
 from services.image_update import container_image, pullable, pull_image
 import services.sync_engine as sync_engine
 from services.sync_engine import parse_mtime
 from core.events_manager import publisher
+from core.log_safety import log_safe
 from services.container_events import record_container_event, get_container_activity
 from services.quadlet_naming import base_name_of, unit_name_for, quadlet_type_of
 import logging
@@ -748,6 +751,7 @@ async def fetch_quadlet_tree(request: Request, server_id: int, role: str = Depen
             "server_id": server_id,
             "data": data,
             "scanned": scanned,
+            "user_role": role,
         })
     except Exception:
         logger.exception("Error fetching quadlets")
@@ -882,8 +886,84 @@ async def validate_quadlet(
         ref = _log_error_ref("Validation failed", e)
         return JSONResponse({"error": f"Validation failed (ref: {ref})"}, status_code=502)
 
+
+SNIPPET_WRITE_RESPONSES: dict[int | str, dict[str, Any]] = {
+    **AUTH_REDIRECT_RESPONSES,
+    400: {"description": "Unknown quadlet section"},
+    403: {"description": "Viewer role cannot change snippets"},
+    404: {"description": "Snippet not found"},
+    409: {"description": "A snippet with that name already exists"},
+}
+
+
+def _require_snippet_editor(role: str):
+    if role != "editor":
+        raise HTTPException(status_code=403, detail="Viewer role cannot change snippets.")
+
+
+async def _snippet_write(write):
+    """Run a snippet write, turning a SnippetError into its HTTP status."""
+    try:
+        return await write
+    except snippets.SnippetError as e:
+        raise HTTPException(status_code=e.status, detail=str(e)) from None
+
+
+@router.get("/api/snippets", responses=AUTH_REDIRECT_RESPONSES)
+async def api_list_snippets(role: str = Depends(get_current_user_role)):
+    return JSONResponse(await snippets.list_snippets())
+
+
+@router.post("/api/snippets", status_code=201, responses=SNIPPET_WRITE_RESPONSES)
+async def api_create_snippet(
+    name: str = Form(...),
+    section: str = Form(...),
+    content: str = Form(""),
+    role: str = Depends(get_current_user_role),
+):
+    _require_snippet_editor(role)
+    snippet_id = await _snippet_write(snippets.create_snippet(name, section, content))
+    return JSONResponse({"id": snippet_id}, status_code=201)
+
+
+@router.put("/api/snippets/{snippet_id}", responses=SNIPPET_WRITE_RESPONSES)
+async def api_update_snippet(
+    snippet_id: int,
+    name: str = Form(...),
+    section: str = Form(...),
+    content: str = Form(""),
+    role: str = Depends(get_current_user_role),
+):
+    _require_snippet_editor(role)
+    await _snippet_write(snippets.update_snippet(snippet_id, name, section, content))
+    return JSONResponse({"id": snippet_id})
+
+
+@router.delete("/api/snippets/{snippet_id}", responses=SNIPPET_WRITE_RESPONSES)
+async def api_delete_snippet(snippet_id: int, role: str = Depends(get_current_user_role)):
+    _require_snippet_editor(role)
+    await _snippet_write(snippets.delete_snippet(snippet_id))
+    return JSONResponse({"id": snippet_id})
+
+
+async def _unit_access_refusal(server_id: int, unit: str, scope: str, role: str) -> HTMLResponse | None:
+    """Refuse a bad scope, and a viewer naming a unit the app does not manage (#503).
+
+    Status and journals are read as root, so without this a viewer could read
+    any system unit. Editors are not restricted here.
+    """
+    if scope not in VALID_SCOPES:
+        return HTMLResponse("Invalid scope", status_code=400)
+    if role != "editor" and not await is_managed_unit(server_id, unit, scope):
+        return HTMLResponse("Unit not found", status_code=404)
+    return None
+
+
 @router.get("/api/systemctl/status/{server_id}", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
 async def api_systemctl_status(server_id: int, unit: str, scope: str, role: str = Depends(get_current_user_role)):
+    refusal = await _unit_access_refusal(server_id, unit, scope, role)
+    if refusal is not None:
+        return refusal
     try:
         output = await systemctl_action(server_id, "status", unit, scope)
         return HTMLResponse(output)
@@ -907,6 +987,9 @@ async def api_systemctl_post(
 ):
     if role != "editor" and action != "status":
         return HTMLResponse("Permission denied", status_code=403)
+    refusal = await _unit_access_refusal(server_id, unit, scope, role)
+    if refusal is not None:
+        return refusal
 
     try:
         await systemctl_action(server_id, action, unit, scope)
@@ -933,6 +1016,64 @@ async def api_systemctl_post(
         # doesn't mean the action above failed; #336 owns the root cause.
         ref = _log_error_ref(f"Error fetching systemctl status after '{action}'", e)
         return HTMLResponse(f"Action completed but status could not be read (ref: {ref})")
+
+AUTO_UPDATE_RESPONSES: dict[int | str, dict[str, Any]] = {
+    **AUTH_REDIRECT_RESPONSES,
+    400: {"description": "Unknown scope"},
+    403: {"description": "Viewer role cannot run auto-update"},
+    502: {"description": "podman auto-update failed without a result"},
+}
+
+
+def _auto_update_refusal(scope: str, role: str) -> HTMLResponse | None:
+    if role != "editor":
+        return HTMLResponse("Permission denied", status_code=403)
+    if scope not in auto_update.SCOPES:
+        return HTMLResponse("Invalid scope", status_code=400)
+    return None
+
+
+async def _auto_update_response(request: Request, server_id: int, scope: str, *, dry_run: bool):
+    """Run auto-update and render the preview modal or the results (#519).
+
+    A failure with no result comes back as plain text: the global
+    htmx:responseError handler shows it as a toast, and no Confirm is offered.
+    """
+    try:
+        rows, error = await auto_update.run(server_id, scope, dry_run=dry_run)
+    except SSHCommandError as e:
+        ref = _log_error_ref("podman auto-update failed", e)
+        return HTMLResponse(html.escape(e.stderr) if e.stderr else f"Auto-update failed (ref: {ref})", status_code=502)
+    except Exception as e:
+        ref = _log_error_ref("podman auto-update failed", e)
+        return HTMLResponse(f"Auto-update failed (ref: {ref})", status_code=502)
+    return templates.TemplateResponse(request, "partials/auto_update.html", {
+        "server_id": server_id,
+        "scope": scope,
+        "rows": rows,
+        "pending": [row for row in rows if row["updated"] == "pending"],
+        "error": error,
+        "dry_run": dry_run,
+    })
+
+
+@router.get("/api/auto-update/{server_id}/preview", response_class=HTMLResponse, responses=AUTO_UPDATE_RESPONSES)
+async def api_auto_update_preview(request: Request, server_id: int, scope: str, role: str = Depends(get_current_user_role)):
+    """Dry run: list the units with a pending update and offer to run it."""
+    refusal = _auto_update_refusal(scope, role)
+    if refusal is not None:
+        return refusal
+    return await _auto_update_response(request, server_id, scope, dry_run=True)
+
+
+@router.post("/api/auto-update/{server_id}", response_class=HTMLResponse, responses=AUTO_UPDATE_RESPONSES)
+async def api_auto_update_run(request: Request, server_id: int, scope: str, role: str = Depends(get_current_user_role)):
+    """Real run: podman pulls, restarts and rolls back the units itself."""
+    refusal = _auto_update_refusal(scope, role)
+    if refusal is not None:
+        return refusal
+    return await _auto_update_response(request, server_id, scope, dry_run=False)
+
 
 def _update_image_refusal(path: str, scope: str, role: str) -> HTMLResponse | None:
     """Refuse an update before anything runs on the server (#518)."""
@@ -1947,6 +2088,30 @@ async def api_delete_key(
     return await api_list_keys(request, is_admin=True)
 
 
+# Only these types are checked before a delete: a volume or network unit stays
+# "active" for as long as the resource exists, so it would block every delete.
+_RUNNING_CHECKED_TYPES = frozenset({"container", "pod"})
+_STOPPED_STATES = frozenset({"inactive", "failed"})
+
+
+async def _running_unit_blocking_delete(server_id: int, path: str, scope: str) -> str | None:
+    """Return the unit that must stop before ``path`` is deleted, or None (#531).
+
+    Deleting the file of a running container or pod orphans it. A unit systemd
+    does not know is fine to delete; an SSH failure propagates to the caller,
+    which refuses the delete.
+    """
+    file_name = path.rsplit("/", 1)[-1]
+    if quadlet_type_of(file_name) not in _RUNNING_CHECKED_TYPES:
+        return None
+    unit = unit_name_for(file_name)
+    states = await fetch_unit_states(server_id, [unit], scope)
+    active_state = states.get(unit, {}).get("active_state")
+    if active_state is None or active_state in _STOPPED_STATES:
+        return None
+    return unit
+
+
 @router.delete("/api/files", response_class=HTMLResponse, responses=EDITOR_PATH_CONFINED_RESPONSES)
 async def delete_file(
     request: Request,
@@ -1962,6 +2127,14 @@ async def delete_file(
         ensure_within_quadlet_dir(path, scope)
     except ValueError:
         raise HTTPException(status_code=400, detail=f"Path is outside the quadlet directory for scope {scope!r}")
+
+    try:
+        running_unit = await _running_unit_blocking_delete(server_id, path, scope)
+    except Exception as e:
+        ref = _log_error_ref("Delete refused: unit state unavailable", e)
+        return _toast(request, "red", f"Failed to delete: could not check whether the unit is running (ref: {ref})")
+    if running_unit is not None:
+        return _toast(request, "red", f"Stop {running_unit} before deleting its file.")
 
     use_sudo = is_global_scope(scope)
     cmd = f"sudo rm -f {shlex.quote(path)}" if use_sudo else f"rm -f {shlex.quote(path)}"
@@ -2000,6 +2173,14 @@ async def websocket_logs(websocket: WebSocket, server_id: int, unit_name: str, s
     if session is None:
         logger.warning("Rejected unauthenticated /ws/logs connection")
         await websocket.close(code=4401)
+        return
+    if scope not in VALID_SCOPES:
+        await websocket.close(code=4400)
+        return
+    # Journals are read as root, so a viewer only gets the app's own units (#503).
+    if session.get("role") != "editor" and not await is_managed_unit(server_id, unit_name, scope):
+        logger.warning("Rejected /ws/logs for an unmanaged unit: %s", log_safe(unit_name))
+        await websocket.close(code=4404)
         return
     await stream_logs_over_websocket(websocket, server_id, unit_name, scope, since=since)
 

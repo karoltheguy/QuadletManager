@@ -3,7 +3,17 @@
 {% else %}
 {% for scope in ['global', 'user'] %}
 {% if data[scope] %}
-    <div class="font-semibold text-muted mt-2 uppercase text-xs">{{ scope }} Scope</div>
+    <div class="scope-header flex items-center justify-between font-semibold text-muted mt-2 uppercase text-xs">
+        <span>{{ scope }} Scope</span>
+        {% if user_role == 'editor' %}
+        <button class="scope-auto-update-btn"
+                hx-get="/api/auto-update/{{ server_id }}/preview?scope={{ scope }}"
+                hx-target="body"
+                hx-swap="beforeend"
+                title="Check for image updates ({{ scope }} scope)"
+                aria-label="Check for image updates ({{ scope }} scope)">&#x21bb;</button>
+        {% endif %}
+    </div>
     <ul class="space-y-1 mt-1">
         {% for file_info in data[scope] %}
         <li>

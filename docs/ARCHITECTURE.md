@@ -346,6 +346,15 @@ CREATE TABLE templates (
     content TEXT NOT NULL
 );
 
+-- Reusable fragments for one quadlet section, shared by all users (core/snippets.py).
+-- Seeded once by migration 006, so an edited or deleted seed stays that way.
+CREATE TABLE snippets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    section TEXT NOT NULL,
+    content TEXT NOT NULL
+);
+
 -- Container health snapshots
 CREATE TABLE container_health_history (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -528,6 +537,26 @@ contained if it ever happens.
   `tests/test_api_auth_sweep.py`, which introspects the router and fails on any
   `/api` route without one of these dependencies.
 
+### Cross-Site Request Forgery
+
+The session cookie is `SameSite=Lax`, which still sends it from same-site
+origins such as another port on the host or a sibling subdomain.
+`core/origin_check.py` therefore refuses every POST, PUT, PATCH and DELETE
+request, and every WebSocket handshake, whose `Origin` header is not the app's
+own: HTTP gets a 403, and a WebSocket is closed with code 1008 before it is
+accepted.
+
+- **The app's origin** is the `Host` header. The scheme is not compared,
+  because a TLS-terminating proxy hides it, so a `Host` without a port matches
+  the default port of the `Origin`'s scheme.
+- **A missing `Origin`** passes: browsers send one on every request this check
+  covers, so a request without one comes from a script or `curl` and carries no
+  victim's cookie.
+- **Behind a proxy that rewrites `Host`**, as nginx does by default, list the
+  browser-facing origin in `allowed_origins`.
+- **No CSRF tokens**: the `Origin` check covers every route and WebSocket in
+  one place, without a token in each form, htmx call and `fetch`.
+
 ### SSH Key Protection
 
 ```mermaid
@@ -570,7 +599,7 @@ model (like `ssh` itself), implemented in
 
 | Role | Permissions |
 |------|-------------|
-| `viewer` | Read file tree, view logs, view stats |
+| `viewer` | Read file tree, view stats, view logs and status of units generated from the app's quadlets (#503) |
 | `editor` | Full CRUD, start/stop/restart services, manage servers & users |
 
 Permission checks in [`api/routes.py`](api/routes.py):
@@ -830,7 +859,7 @@ flowchart TD
 | POST | `/api/save` | Save file content |
 | POST | `/api/validate/{server_id}` | Validate content via remote Quadlet dry-run (JSON) |
 | POST | `/api/create` | Create new quadlet |
-| DELETE | `/api/files` | Delete file |
+| DELETE | `/api/files` | Delete file; refused while its container or pod unit is running (#531) |
 
 ### Systemctl Endpoints
 
@@ -838,6 +867,8 @@ flowchart TD
 |--------|------|-------------|
 | GET | `/api/systemctl/status/{server_id}` | Get unit status |
 | POST | `/api/systemctl/{server_id}` | Execute action (start/stop/restart) |
+| GET | `/api/auto-update/{server_id}/preview` | `podman auto-update --dry-run` for one scope; returns the confirm modal (#519) |
+| POST | `/api/auto-update/{server_id}` | `podman auto-update` for one scope; podman restarts and rolls back units itself (#519) |
 | POST | `/api/update-image/{server_id}` | Pull the latest image of a `.container` quadlet, then restart its unit (#518) |
 | POST | `/api/pod-action/{server_id}` | Execute pod action (`podman pod start/stop/restart`) |
 
@@ -888,6 +919,7 @@ session_timeout: 3600
 poll_frequency: 10
 ssh_strict_host_keys: false  # true = refuse servers without a pinned host key (no TOFU)
 secure_cookies: false        # true = always mark the session cookie Secure
+allowed_origins: []          # extra browser origins, e.g. ["https://qm.example.com"]
 ```
 
 Requests that already arrive over HTTPS get a `Secure` session cookie with no
@@ -896,6 +928,12 @@ TLS at a reverse proxy without forwarding `X-Forwarded-Proto`, where the app
 only ever sees plain HTTP. It defaults to `false` because a browser silently
 discards a `Secure` cookie delivered over HTTP, so forcing it on the shipped
 HTTP-on-`:8000` deployment would make login appear to succeed but never stick.
+
+`allowed_origins` lists browser origins, besides the app's own, that may send
+state-changing requests and open WebSockets (see
+[Cross-Site Request Forgery](#cross-site-request-forgery)). Set it when a
+reverse proxy rewrites the `Host` header; otherwise saves, logins and terminals
+from the proxied URL are refused with 403.
 
 ### Environment Variables
 
@@ -906,6 +944,7 @@ HTTP-on-`:8000` deployment would make login appear to succeed but never stick.
 | `QUADLET_CONFIG_PATH` | Path to config YAML file (default: `config.yaml`) |
 | `QUADLET_DB_PATH` | Path to SQLite database file (default: `quadlets.db`) |
 | `QUADLET_SECURE_COOKIES` | Set to `1` to always mark the session cookie `Secure` (same as `secure_cookies` in the config file) |
+| `QUADLET_ALLOWED_ORIGINS` | Comma-separated browser origins allowed besides the app's own (same as `allowed_origins` in the config file) |
 | `LOG_LEVEL` | Logging level (DEBUG, INFO, WARNING, ERROR) |
 | `APP_VERSION` | App version string; baked into container images at build time (see below), falls back to `git describe --tags --dirty` + `+dev` for local runs, or `0.0.0+dev` when git is unavailable. An unparameterized local `docker build` gets `0.0.0+dev` from the `ARG` default in the Dockerfile |
 
@@ -1007,9 +1046,8 @@ The **local dev** path is separate and unchanged: with no `APP_VERSION` in the e
 ### Security Enhancements
 
 1. Upgrade password hashing to bcrypt/argon2
-2. Implement CSRF protection
-3. Add rate limiting on authentication endpoints
-4. Support SSH key passphrase protection
+2. Add rate limiting on authentication endpoints
+3. Support SSH key passphrase protection
 
 ---
 
