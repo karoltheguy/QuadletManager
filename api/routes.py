@@ -69,6 +69,8 @@ AUTH_REDIRECT_RESPONSES: dict[int | str, dict[str, Any]] = {
     303: {"description": "No valid session; redirect to /login"},
 }
 
+INVALID_SCOPE = "Invalid scope"
+
 # Documented responses for the routes that confine a caller-supplied path to the
 # scope's quadlet directory via ensure_within_quadlet_dir.
 PATH_CONFINED_RESPONSES: dict[int | str, dict[str, Any]] = {
@@ -953,7 +955,7 @@ async def _unit_access_refusal(server_id: int, unit: str, scope: str, role: str)
     any system unit. Editors are not restricted here.
     """
     if scope not in VALID_SCOPES:
-        return HTMLResponse("Invalid scope", status_code=400)
+        return HTMLResponse(INVALID_SCOPE, status_code=400)
     if role != "editor" and not await is_managed_unit(server_id, unit, scope):
         return HTMLResponse("Unit not found", status_code=404)
     return None
@@ -1029,7 +1031,7 @@ def _auto_update_refusal(scope: str, role: str) -> HTMLResponse | None:
     if role != "editor":
         return HTMLResponse("Permission denied", status_code=403)
     if scope not in auto_update.SCOPES:
-        return HTMLResponse("Invalid scope", status_code=400)
+        return HTMLResponse(INVALID_SCOPE, status_code=400)
     return None
 
 
@@ -1079,12 +1081,8 @@ def _update_image_refusal(path: str, scope: str, role: str) -> HTMLResponse | No
     """Refuse an update before anything runs on the server (#518)."""
     if role != "editor":
         return HTMLResponse("Permission denied", status_code=403)
-    if scope not in ("global", "user"):
-        return HTMLResponse("Invalid scope", status_code=400)
-    try:
-        ensure_within_quadlet_dir(path, scope)
-    except ValueError:
-        return HTMLResponse("Path is outside the quadlet directory", status_code=400)
+    if scope not in VALID_SCOPES:
+        return HTMLResponse(INVALID_SCOPE, status_code=400)
     if quadlet_type_of(path.rsplit("/", 1)[-1]) != "container":
         return HTMLResponse("Only container quadlets can be updated", status_code=400)
     return None
@@ -1106,6 +1104,10 @@ async def api_update_image(
     refusal = _update_image_refusal(path, scope, role)
     if refusal is not None:
         return refusal
+    try:
+        path = ensure_within_quadlet_dir(path, scope)
+    except ValueError:
+        return HTMLResponse("Path is outside the quadlet directory", status_code=400)
     unit = unit_name_for(path.rsplit("/", 1)[-1])
     try:
         content = await pool.execute_command(server_id, f"cat {shlex.quote(path)}", use_sudo=is_global_scope(scope))

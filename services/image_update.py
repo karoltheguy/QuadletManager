@@ -8,9 +8,8 @@ that quadlet, not by ``podman pull``.
 import re
 import shlex
 
-from services.remote_fs import is_global_scope
 from services.ssh_manager import pool
-from services.systemd_manager import ROOTLESS_ENV_PREFIX
+from services.systemd_manager import ROOTLESS_ENV_PREFIX, VALID_SCOPES
 
 # A large image can take minutes; the pool's 30 s default would cut it off.
 PULL_TIMEOUT = 600.0
@@ -52,8 +51,9 @@ async def pull_image(server_id: int, ref: str, scope: str) -> str:
     """Pull ``ref`` in ``scope``: through sudo for global, rootless for user."""
     if not pullable(ref):
         raise ValueError(f"Not a pullable image reference: {ref!r}")
-    use_sudo = is_global_scope(scope)
+    if scope not in VALID_SCOPES:
+        raise ValueError(f"Invalid scope: {scope!r}")
     cmd = f"podman pull -- {shlex.quote(ref)}"
-    if not use_sudo:
-        cmd = f"{ROOTLESS_ENV_PREFIX} {cmd}"
-    return await pool.execute_command(server_id, cmd, use_sudo=use_sudo, timeout=PULL_TIMEOUT)
+    if scope == "user":
+        return await pool.execute_command(server_id, f"{ROOTLESS_ENV_PREFIX} {cmd}", use_sudo=False, timeout=PULL_TIMEOUT)
+    return await pool.execute_command(server_id, cmd, use_sudo=True, timeout=PULL_TIMEOUT)

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from api import routes
 from main import app
-from services.image_update import container_image, pullable
+from services.image_update import container_image, pull_image, pullable
 from services.ssh_manager import SSHCommandError
 from services.systemd_manager import ROOTLESS_ENV_PREFIX
 
@@ -137,6 +137,13 @@ async def test_user_scope_pulls_rootless_without_sudo(remote, events):
 
 
 @pytest.mark.asyncio
+async def test_pull_refuses_an_unknown_scope_before_running_anything(remote):
+    with pytest.raises(ValueError, match="Invalid scope"):
+        await pull_image(1, IMAGE, "system")
+    assert remote.calls == []
+
+
+@pytest.mark.asyncio
 async def test_failed_pull_is_reported_and_does_not_restart(remote, events):
     remote.pull_error = SSHCommandError("pull failed", exit_status=125, stderr="manifest unknown")
 
@@ -209,7 +216,9 @@ def test_editor_sees_an_enabled_update_button_with_a_confirm():
     button = _update_button(_editor_pane(CONTAINER))
     assert button is not None
     assert 'hx-post="/api/update-image/1?' in button
-    assert "hx-confirm=" in button and IMAGE in button and "web.service" in button
+    assert "hx-confirm=" in button
+    assert IMAGE in button
+    assert "web.service" in button
     assert "disabled" not in button
     assert 'hx-target="#systemd-status"' in button
 
