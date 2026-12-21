@@ -44,6 +44,17 @@
                 hx-post="/api/systemctl/{{ server_id }}?action=stop&unit={{ unit_name }}&scope={{ scope }}&quadlet_type={{ quadlet_type }}" hx-target="#systemd-status">Stop</button>
         <button class="btn btn-warning"
                 hx-post="/api/systemctl/{{ server_id }}?action=restart&unit={{ unit_name }}&scope={{ scope }}&quadlet_type={{ quadlet_type }}" hx-target="#systemd-status">Restart</button>
+        {% if quadlet_type == 'container' %}
+        {% if image_pullable %}
+        <button id="update-image-btn" class="btn btn-secondary"
+                hx-post="/api/update-image/{{ server_id }}?path={{ path|urlencode }}&scope={{ scope }}"
+                hx-confirm="Pull {{ image }} and restart {{ unit_name }}?"
+                hx-target="#systemd-status">Update</button>
+        {% else %}
+        <button id="update-image-btn" class="btn btn-secondary" disabled
+                title="{% if image %}{{ image }} is built or pulled by its own quadlet; update that one instead.{% else %}This container has no Image= to pull.{% endif %}">Update</button>
+        {% endif %}
+        {% endif %}
         {% endif %}
         {% endif %}
     </div>

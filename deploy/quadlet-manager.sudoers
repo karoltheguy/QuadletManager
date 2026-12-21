@@ -63,6 +63,9 @@
 %AGENT% ALL=(ALL) NOPASSWD: /usr/bin/podman auto-update --dry-run --format json
 %AGENT% ALL=(ALL) NOPASSWD: /usr/bin/podman auto-update --format json
 
+# Pull the latest image of a global-scope container before restarting it (#518).
+%AGENT% ALL=(ALL) NOPASSWD: /usr/bin/podman pull -- *
+
 # Drive global-scope pods.
 %AGENT% ALL=(ALL) NOPASSWD: /usr/bin/podman pod start *
 %AGENT% ALL=(ALL) NOPASSWD: /usr/bin/podman pod stop *

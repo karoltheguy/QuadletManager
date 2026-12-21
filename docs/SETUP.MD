@@ -74,6 +74,9 @@ quadlet-agent ALL=(ALL) NOPASSWD: /usr/bin/podman ps --format json
 quadlet-agent ALL=(ALL) NOPASSWD: /usr/bin/podman auto-update --dry-run --format json
 quadlet-agent ALL=(ALL) NOPASSWD: /usr/bin/podman auto-update --format json
 
+# Pull the latest image of a global-scope container before restarting it (#518).
+quadlet-agent ALL=(ALL) NOPASSWD: /usr/bin/podman pull -- *
+
 # Drive global-scope pods.
 quadlet-agent ALL=(ALL) NOPASSWD: /usr/bin/podman pod start *
 quadlet-agent ALL=(ALL) NOPASSWD: /usr/bin/podman pod stop *

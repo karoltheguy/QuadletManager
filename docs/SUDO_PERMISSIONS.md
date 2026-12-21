@@ -73,6 +73,7 @@ it executes. Probing the prefix alone reports a denial that does not happen.
 | `/usr/bin/podman ps --format json` | `services/stats_engine.py` `_build_podman_commands` | Monitor container list |
 | `/usr/bin/podman auto-update --dry-run --format json` | `services/auto_update.py` `build_command` | auto-update preview |
 | `/usr/bin/podman auto-update --format json` | `services/auto_update.py` `build_command` | auto-update run |
+| `/usr/bin/podman pull -- docker.io/library/nginx:latest` | `services/image_update.py` `pull_image` | Update button on a container quadlet |
 | `/usr/bin/podman pod start e2e-probe` | `api/routes.py` | pod actions |
 | `/usr/bin/podman pod stop e2e-probe` | `api/routes.py` | |
 | `/usr/bin/podman pod restart e2e-probe` | `api/routes.py` | |

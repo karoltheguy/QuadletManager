@@ -869,6 +869,7 @@ flowchart TD
 | POST | `/api/systemctl/{server_id}` | Execute action (start/stop/restart) |
 | GET | `/api/auto-update/{server_id}/preview` | `podman auto-update --dry-run` for one scope; returns the confirm modal (#519) |
 | POST | `/api/auto-update/{server_id}` | `podman auto-update` for one scope; podman restarts and rolls back units itself (#519) |
+| POST | `/api/update-image/{server_id}` | Pull the latest image of a `.container` quadlet, then restart its unit (#518) |
 | POST | `/api/pod-action/{server_id}` | Execute pod action (`podman pod start/stop/restart`) |
 
 ### Monitoring & Events Endpoints
