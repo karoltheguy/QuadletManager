@@ -10,7 +10,7 @@
     "xterm-addon-fit": "0.8.0"
   },
   "devDependencies": {
-    "@codacy/codacy-mcp": "0.7.5",
+    "@codacy/codacy-mcp": "0.7.7",
     "eslint": "10.17.0",
     "globals": "17.15.0"
   },
