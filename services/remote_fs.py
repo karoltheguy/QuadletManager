@@ -5,8 +5,8 @@ Quadlets exist in two scopes:
   * ``user``   – rootless units under ``$HOME/.config/containers/systemd``
 
 Both the API routes and the background engines repeatedly derived the sudo
-flag, the target directory, and the ``printf | tee`` write command from the
-scope string. Those derivations live here so there is a single source of
+flag, the target directory, and the ``tee`` write command from the scope
+string. Those derivations live here so there is a single source of
 truth.
 
 Remote paths must always be absolute. The user directory is resolved from
@@ -102,15 +102,13 @@ def ensure_within_quadlet_dir(file_path: str, scope: str) -> str:
 
 
 async def write_remote_file(server_id: int, file_path: str, content: str, *, use_sudo: bool) -> None:
-    """Write ``content`` to ``file_path`` on a remote server via ``printf | tee``.
+    """Write ``content`` to ``file_path`` on a remote server via ``tee``.
 
-    ``file_path`` must be absolute (see module docstring). ``content`` is
-    shell-quoted so arbitrary file bodies are written verbatim. When
-    ``use_sudo`` is set the sudo is embedded in the ``tee`` stage of the
-    pipeline (not applied to the whole pipeline), so the command is dispatched
-    with ``use_sudo=False`` at the pool level.
+    ``file_path`` must be absolute (see module docstring). ``content`` goes
+    over stdin, never on the command line: argv is world-readable in /proc on
+    the remote host and the command is logged on failure, and quadlets can
+    hold secrets in ``Environment=`` (#507). With ``use_sudo`` the pool
+    prepends ``sudo`` to ``tee`` alone; the redirect stays unprivileged.
     """
-    tee_target = shlex.quote(file_path)
-    tee = f"sudo tee {tee_target}" if use_sudo else f"tee {tee_target}"
-    cmd = f"printf '%s' {shlex.quote(content)} | {tee} > /dev/null"
-    await pool.execute_command(server_id, cmd, use_sudo=False)
+    cmd = f"tee {shlex.quote(file_path)} > /dev/null"
+    await pool.execute_command(server_id, cmd, use_sudo=use_sudo, stdin=content)
