@@ -11,7 +11,7 @@ import { updateInspectorStatsCard, updateInspectorActivityLog } from '@qm/inspec
 
 // ── Server Collapse ───────────────────────────────────────
 export function toggleServerCollapse(serverId) {
-    const li = document.querySelector('li[data-server-id="' + serverId + '"]');
+    const li = document.querySelector('li[data-server-id="' + CSS.escape(String(serverId)) + '"]');
     if (!li) return;
     const collapsed = li.classList.toggle('is-collapsed');
     const btn = li.querySelector('.server-row-toggle');
@@ -84,7 +84,7 @@ export function reapplyQuadletSelection() {
     const sid  = state._selectedContainerServerId;
     if (!stem || !sid) return;
     const btn = document.querySelector(
-        '.quadlet-tree-btn[data-stem="' + stem + '"][data-server-id="' + sid + '"]'
+        '.quadlet-tree-btn[data-stem="' + CSS.escape(String(stem)) + '"][data-server-id="' + CSS.escape(String(sid)) + '"]'
     );
     if (btn) btn.classList.add('is-selected');
 }
@@ -101,7 +101,7 @@ export function restoreQuadletSelection() {
     }
     if (!saved?.stem || !saved?.serverId) return;
     const btn = document.querySelector(
-        '.quadlet-tree-btn[data-stem="' + saved.stem + '"][data-server-id="' + saved.serverId + '"]'
+        '.quadlet-tree-btn[data-stem="' + CSS.escape(String(saved.stem)) + '"][data-server-id="' + CSS.escape(String(saved.serverId)) + '"]'
     );
     if (!btn) return;
     state._quadletRestored = true;
@@ -170,7 +170,7 @@ export function applyStatusDots(serverId) {
         });
     }
 
-    const dots = document.querySelectorAll('.status-dot[data-server-id="' + serverId + '"]');
+    const dots = document.querySelectorAll('.status-dot[data-server-id="' + CSS.escape(String(serverId)) + '"]');
     dots.forEach(function(dot) {
         const stem = (dot.dataset.unitStem || '').toLowerCase();
         let isRunning = false;
@@ -219,7 +219,7 @@ export function showFileContextMenu(event, serverId, path, scope) {
     editBtn.onclick = function() {
         _ctxMenu.remove();
         _ctxMenu = null;
-        const treeBtn = document.querySelector('.quadlet-tree-btn[data-server-id="' + serverId + '"][data-path="' + path + '"]');
+        const treeBtn = document.querySelector('.quadlet-tree-btn[data-server-id="' + CSS.escape(String(serverId)) + '"][data-path="' + CSS.escape(String(path)) + '"]');
         setSelectedQuadletBtn(treeBtn || null);
         setActiveServer(serverId);
         selectContainerStem(stem, serverId, scope, quadletType);

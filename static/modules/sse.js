@@ -102,7 +102,7 @@ const _pollHealthState = {};
 export function updatePollHealth(data) {
   if (data?.scope !== 'server') return;
   _pollHealthState[data.server_id] = data;
-  const badge = document.querySelector(".server-poll-warning[data-server-id=\"" + data.server_id + "\"]");
+  const badge = document.querySelector(".server-poll-warning[data-server-id=\"" + CSS.escape(String(data.server_id)) + "\"]");
   if (!badge) return;
   if (data.healthy) {
     badge.setAttribute('hidden', '');
@@ -189,7 +189,7 @@ export function fetchPollHealthSnapshot() {
 
 export function handleQuadletsChanged(data) {
   const container = document.querySelector(
-    '.server-quadlet-tree[data-server-id="' + data.server_id + '"]'
+    '.server-quadlet-tree[data-server-id="' + CSS.escape(String(data.server_id)) + '"]'
   );
   if (!container) return;
   htmx.ajax('GET', '/api/quadlets/' + data.server_id,

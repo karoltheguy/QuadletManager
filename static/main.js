@@ -63,7 +63,7 @@ function handleGlobalInput(e) {
     const val = e.target.value;
     if (/^#[0-9a-fA-F]{6}$/.test(val)) {
         e.target.style.outline = '';
-        const picker = document.querySelector('input[type="color"][data-hex-id="' + e.target.id + '"]');
+        const picker = document.querySelector('input[type="color"][data-hex-id="' + CSS.escape(String(e.target.id)) + '"]');
         if (picker) picker.value = val;
     } else {
         e.target.style.outline = '2px solid red';
