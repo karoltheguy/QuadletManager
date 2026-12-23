@@ -510,6 +510,12 @@ async def login_page(request: Request):
     return templates.TemplateResponse(request, LOGIN_TEMPLATE, {"error": None})
 
 
+# Verified against when the username does not exist, so an unknown account
+# costs the same Argon2 work as a wrong password and response time does not
+# reveal which usernames exist (#508). Hashed once at import, never per request.
+_DUMMY_PASSWORD_HASH = PasswordHasher().hash(secrets.token_urlsafe(16))
+
+
 def _password_matches(stored_hash: str, password: str) -> bool:
     try:
         return PasswordHasher().verify(stored_hash, password)
@@ -525,7 +531,8 @@ async def login_submit(request: Request, username: str = Form(...), password: st
     ) as cursor:
         row = await cursor.fetchone()
 
-    if not row or not _password_matches(row[1], password):
+    matched = _password_matches(row[1] if row else _DUMMY_PASSWORD_HASH, password)
+    if not row or not matched:
         return templates.TemplateResponse(request, LOGIN_TEMPLATE, {
             "error": "Invalid username or password"
         }, status_code=401)
