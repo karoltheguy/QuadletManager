@@ -71,13 +71,22 @@
             <button type="button" class="btn btn-sm btn-secondary"
                     data-action="toggle-server-edit"
                     data-server-id="{{ s[0] }}">Cancel</button>
-            <button class="btn btn-sm btn-danger"
-                    hx-post="/api/settings/servers/{{ s[0] }}/repin-host-key"
-                    hx-target="#servers-list"
-                    hx-swap="innerHTML"
-                    hx-confirm="Clear the pinned host key for '{{ s[1] }}'? The next connection will trust whatever host key the server presents.">
-              Reset host key
-            </button>
+          </div>
+        </form>
+        {% set fingerprint = (host_key_fingerprints or {}).get(s[0]) %}
+        <form class="server-edit-form"
+              hx-post="/api/settings/servers/{{ s[0] }}/repin-host-key"
+              hx-target="#servers-list"
+              hx-swap="innerHTML"
+              hx-confirm="Replace the pinned host key for '{{ s[1] }}'? With the field blank, the next connection trusts whatever host key the server presents.">
+          <p class="text-muted text-sm">Pinned host key: <code>{{ fingerprint or 'not pinned yet' }}</code></p>
+          <div>
+            <label class="form-label" for="server-repin-host-key-{{ s[0] }}">New host key (optional)</label>
+            <input type="text" name="host_key" id="server-repin-host-key-{{ s[0] }}" class="form-control"
+                   autocomplete="off" spellcheck="false" placeholder="ssh-ed25519 AAAA...">
+          </div>
+          <div>
+            <button type="submit" class="btn btn-sm btn-danger">Reset host key</button>
           </div>
         </form>
       </td>
