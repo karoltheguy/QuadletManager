@@ -105,21 +105,12 @@ def test_editor_frame_registers_providers_once_before_listening():
 
 
 @pytest.mark.unit
-def test_dashboard_loads_quadlet_lint_as_module_script():
+def test_dashboard_does_not_load_monaco_or_quadlet_lint():
+    """Both run in the /embed/editor frame (#602), never the main document."""
     html = _dashboard_html()
-    match = re.search(
-        r'<script[^>]*type="module"[^>]*src="(?:/static/quadlet_lint\.js[^"]*|'
-        r'\{\{ *asset_url\(.quadlet_lint\.js.\) *\}\})"[^>]*>'
-        r'|<script[^>]*src="(?:/static/quadlet_lint\.js[^"]*|'
-        r'\{\{ *asset_url\(.quadlet_lint\.js.\) *\}\})"[^>]*type="module"[^>]*>',
-        html,
-    )
-    assert match, (
-        "Expected dashboard.html to load quadlet_lint.js via a "
-        '<script type="module"> tag, either with a literal /static/ path or '
-        "through asset_url(). Without this, the "
-        "client-side quadlet-lint adapter is never loaded into the page."
-    )
+    assert "quadlet_lint.js" not in html
+    assert "vendor/monaco" not in html
+    assert "data-quadlet-lint-loader" not in html
 
 
 @pytest.mark.unit
@@ -179,17 +170,14 @@ def test_dashboard_has_no_inline_module_script():
 
 
 @pytest.mark.unit
-def test_import_map_exposes_quadlet_lint():
-    from api.routes import asset_url, module_import_map
+def test_import_map_exposes_quadlet_lint_only_to_the_frame():
+    """The dashboard's import map no longer offers @qm/quadlet_lint (#602);
+    the frame's one-entry map (templates/embed_editor.html) does."""
+    from api.routes import module_import_map
 
-    assert (
-        module_import_map()["imports"].get("@qm/quadlet_lint")
-        == asset_url("quadlet_lint.js")
-    ), (
-        'Expected module_import_map()["imports"]["@qm/quadlet_lint"] to equal '
-        f'{asset_url("quadlet_lint.js")!r} so ES modules can import "@qm/quadlet_lint" '
-        f'directly, but got {module_import_map()["imports"].get("@qm/quadlet_lint")!r}.'
-    )
+    assert "@qm/quadlet_lint" not in module_import_map()["imports"]
+    with open(os.path.join(BASE_DIR, "templates", "embed_editor.html"), encoding="utf-8") as f:
+        assert '"@qm/quadlet_lint": asset_url("quadlet_lint.js")' in f.read().replace("'", '"')
 
 
 @pytest.mark.unit
