@@ -16,20 +16,6 @@ export function openBottomPanel(tab) {
     if (handle) handle.classList.remove('hidden');
     localStorage.setItem('qm-bottom-panel-open', '1');
     if (tab) switchBottomTab(tab);
-    const key = state._activeTerminalTabKey;
-    if (key) {
-        const session = _terminalTabs.get(key);
-        if (session?.fitAddon) session.fitAddon.fit();
-    }
-}
-
-export function fitActiveTerminal() {
-    const key = state._activeTerminalTabKey;
-    if (!key) return;
-    const session = _terminalTabs.get(key);
-    if (session?.fitAddon) {
-        session.fitAddon.fit();
-    }
 }
 
 export function toggleBottomPanel() {
@@ -42,9 +28,6 @@ export function toggleBottomPanel() {
     if (body) body.classList.toggle('hidden', isCollapsed);
     if (handle) handle.classList.toggle('hidden', isCollapsed);
     localStorage.setItem('qm-bottom-panel-open', isCollapsed ? '0' : '1');
-    if (!isCollapsed) {
-        fitActiveTerminal();
-    }
 }
 
 export function toggleBottomPanelExpand() {
@@ -57,11 +40,6 @@ export function toggleBottomPanelExpand() {
     if (btn) {
         btn.title = expanded ? 'Align with editor' : 'Expand panel to full width';
         btn.setAttribute('aria-label', btn.title);
-    }
-    const key = state._activeTerminalTabKey;
-    if (key) {
-        const session = _terminalTabs.get(key);
-        if (session?.fitAddon) session.fitAddon.fit();
     }
 }
 
@@ -81,8 +59,8 @@ export function toggleBottomPanelMaximize(force) {
         btn.title = maximized ? 'Restore panel height' : 'Maximize panel';
         btn.setAttribute('aria-label', btn.title);
     }
-    fitActiveTerminal();
-    // Monaco measured 0x0 while hidden; give it the space back.
+    // Terminal frames refit themselves on resize (#486). Monaco measured 0x0
+    // while hidden; give it the space back.
     if (!maximized) layoutEditor();
 }
 
@@ -113,10 +91,6 @@ export function switchBottomTab(pane) {
             document.querySelectorAll('.terminal-conn-tab').forEach(function(el) {
                 el.classList.toggle('is-active', el.dataset.key === key);
             });
-            const session = _terminalTabs.get(key);
-            if (session?.fitAddon) {
-                setTimeout(function() { session.fitAddon.fit(); }, 50);
-            }
         }
     } else if (pane === 'logs') {
         const logKey = state._activeLogTabKey;
@@ -268,8 +242,6 @@ export function initResizableHandles() {
                 const delta = startY - e.clientY; // dragging up increases height
                 const newH = Math.min(BOTTOM_PANEL_MAX, Math.max(BOTTOM_PANEL_MIN, startH + delta));
                 document.documentElement.style.setProperty('--bottom-panel-height', newH + 'px');
-                const _rk = state._activeTerminalTabKey;
-                if (_rk) { const _rs = _terminalTabs.get(_rk); if (_rs?.fitAddon) _rs.fitAddon.fit(); }
             }
 
             function onUp() {
@@ -280,8 +252,6 @@ export function initResizableHandles() {
                 const finalH = getComputedStyle(document.documentElement)
                     .getPropertyValue('--bottom-panel-height').trim();
                 localStorage.setItem('qm-bottom-panel-height', finalH);
-                const _uk = state._activeTerminalTabKey;
-                if (_uk) { const _us = _terminalTabs.get(_uk); if (_us?.fitAddon) _us.fitAddon.fit(); }
             }
 
             document.addEventListener('mousemove', onMove);

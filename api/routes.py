@@ -522,6 +522,15 @@ async def embed_editor(request: Request, role: str = Depends(get_current_user_ro
     return templates.TemplateResponse(request, "embed_editor.html", {})
 
 
+@router.get("/embed/terminal", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
+async def embed_terminal(request: Request, role: str = Depends(get_current_user_role)):
+    """xterm on its own, for a same-origin iframe under the /embed/ policy (#486).
+
+    The connection details arrive by postMessage, so nothing here reads the URL.
+    """
+    return templates.TemplateResponse(request, "embed_terminal.html", {})
+
+
 @router.post(LOGIN_PATH, response_class=HTMLResponse)
 async def login_submit(request: Request, username: str = Form(...), password: str = Form(...)):
     async with get_db_connection() as db, db.execute(

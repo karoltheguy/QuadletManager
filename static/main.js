@@ -14,7 +14,7 @@ import { openBottomPanel, toggleBottomPanel, toggleBottomPanelExpand, toggleBott
          switchBottomTab, initResizableHandles, initPanel } from '@qm/panel';
 import { stemFromUnitName } from '@qm/units';
 import { tailLogsFromPanel, createLogTab, initLogs } from '@qm/logs';
-import { connectTerminal, createTerminalTab, loadFitAddon,
+import { connectTerminal, createTerminalTab,
          sessionAddNew, initTerminal } from '@qm/terminal';
 import { toggleChartSelection, loadMonitorCharts,
          initCpuChart, initMemChart } from '@qm/charts';
@@ -564,12 +564,10 @@ initResizableHandles();
         }
         if (pending.terminals.length > 0) {
             openBottomPanel('terminal');
-            loadFitAddon(function() {
-                pending.terminals.forEach(function(t) {
-                    if (!window._terminalTabs.has(t.tabKey)) {
-                        createTerminalTab(t.tabKey, t.serverId, t.containerName, t.cmd, t.scope);
-                    }
-                });
+            pending.terminals.forEach(function(t) {
+                if (!window._terminalTabs.has(t.tabKey)) {
+                    createTerminalTab(t.tabKey, t.serverId, t.containerName, t.cmd, t.scope);
+                }
             });
         }
     });

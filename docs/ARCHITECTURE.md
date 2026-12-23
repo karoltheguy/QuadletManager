@@ -204,6 +204,30 @@ The frame acts only on messages whose `origin` is its own and whose `source`
 is its parent window, and posts replies to its own origin only. Opened
 directly rather than framed, it does nothing.
 
+#### [`static/embed/terminal_frame.js`](static/embed/terminal_frame.js) — xterm in a frame (#486)
+
+Each terminal tab in the bottom panel is an `iframe.terminal-frame` on
+`GET /embed/terminal`, under the `/embed/` CSP. The frame owns xterm, its fit
+addon and the `/ws/exec` socket; [`static/modules/terminal.js`](static/modules/terminal.js)
+keeps only the tabs. Protocol version 1, `{qm: 'terminal', v: 1, type, ...}`:
+
+- frame → parent: `ready`, then `closed {code}` when the socket closes (the
+  tab dims);
+- parent → frame: `connect {serverId, containerName, scope, cmd}` once, in
+  answer to `ready`, and `focus`.
+
+The connection details travel by message, never in the frame's URL, so a
+custom command never lands in a request log or the history. Both sides check
+origin, source and version as the editor frame does; the parent matches a
+message to the tab whose frame is still attached.
+
+The frame sizes itself: a `ResizeObserver` on its root fits xterm and sends
+the PTY a `resize` whenever its size changes, coalesced into one animation
+frame. A hidden tab measures 0×0, which the fit addon would turn into a 2×1
+PTY, so nothing is sent until the frame has a real size, and only a size that
+differs from the last one *sent*. The dashboard therefore never asks for a
+fit. Closing a tab removes the frame; its `pagehide` closes the socket.
+
 #### [`static/modules/editor_bridge.js`](static/modules/editor_bridge.js) — the dashboard's side (#601)
 
 The dashboard never touches Monaco: `window.editor` and `window.monaco` are
@@ -676,11 +700,13 @@ Every response carries a `Content-Security-Policy` header built by
 request (#472). Scripts run only from `'self'` or with that nonce.
 
 - **Main document:** `frame-ancestors 'none'`. `style-src` still allows
-  `'unsafe-inline'` for xterm, which injects `<style>` elements with no nonce
-  hook; #486 moves it out so #487 can drop that allowance. Monaco already runs
-  in the `/embed/editor` frame (#485), so the main document loads neither
-  Monaco nor quadlet-lint, and its `worker-src` and `font-src` no longer allow
-  `blob:` or `data:` (#602).
+  `'unsafe-inline'`, which #487 drops. Monaco runs in the `/embed/editor`
+  frame (#485) and xterm in `/embed/terminal` frames (#486), so the main
+  document loads neither of them nor quadlet-lint, and its `worker-src` and
+  `font-src` no longer allow `blob:` or `data:` (#602). When a session expires,
+  a frame's request is redirected to `/login`, whose `frame-ancestors 'none'`
+  blocks it inside the frame; the dashboard's own next request shows the login
+  page.
 - **`/embed/` documents (#599):** paths starting with `/embed/` (trailing
   slash required) get their own policy for those framed editors. It may be
   framed by the app itself (`frame-ancestors 'self'`), submits no forms
@@ -1063,7 +1089,7 @@ systemctl --user start quadletmanager
 
 ### Vendored Frontend Assets
 
-`quadlet-lint` (the client-side Quadlet linter behind the editor's instant diagnostics), **Monaco Editor**, and **xterm.js** (with its fit addon) are all **not committed**. Each is an exact-pinned npm dependency whose browser build is generated into `static/vendor/` at install time (`static/vendor/quadlet-lint/`, `static/vendor/monaco/vs/`, and `static/vendor/xterm/`), and `static/vendor/` is gitignored. dashboard.html loads xterm from `/static/vendor/xterm/xterm.js`, `/static/vendor/xterm/xterm-addon-fit.js`, and `/static/vendor/xterm/xterm.css`. Generating rather than committing them is what lets Dependabot bump the version unattended: Dependabot only edits `package.json`/`package-lock.json` and its workflows get a read-only `GITHUB_TOKEN`, so a committed asset would need a manual refresh on every bump.
+`quadlet-lint` (the client-side Quadlet linter behind the editor's instant diagnostics), **Monaco Editor**, and **xterm.js** (with its fit addon) are all **not committed**. Each is an exact-pinned npm dependency whose browser build is generated into `static/vendor/` at install time (`static/vendor/quadlet-lint/`, `static/vendor/monaco/vs/`, and `static/vendor/xterm/`), and `static/vendor/` is gitignored. The terminal frame ([`templates/embed_terminal.html`](../templates/embed_terminal.html), #486) loads xterm from `/static/vendor/xterm/xterm.js`, `/static/vendor/xterm/xterm-addon-fit.js`, and `/static/vendor/xterm/xterm.css`; the dashboard does not load it. Generating rather than committing them is what lets Dependabot bump the version unattended: Dependabot only edits `package.json`/`package-lock.json` and its workflows get a read-only `GITHUB_TOKEN`, so a committed asset would need a manual refresh on every bump.
 
 **Monaco is self-hosted specifically because of its web workers** (issue #218). Monaco's AMD loader resolves worker bundles (and their NLS string files) relative to the configured `vs` path, *lazily, at editor-open time*. When `vs` pointed at a CDN, Monaco wrapped each worker in a blob that `importScripts()`-ed the cross-origin URL — so opening the editor triggered a live CDN fetch that could fail on a restricted network or a CI runner (it did: a flaky `simpleWorker.nls.js` load). With `vs` set to the same-origin `/static/vendor/monaco/vs` ([`static/main.js`](../static/main.js) `require.config`, loader tag in [`templates/dashboard.html`](../templates/dashboard.html)), Monaco loads the worker directly and no external fetch happens. A same-origin asset is trusted, so its loader tag carries no SRI.
 

@@ -18,14 +18,12 @@ from tests.js_source import read_static_js, static_js_files
 REPO_ROOT = pathlib.Path(__file__).parent.parent
 
 TERMINAL_EXPORT_FUNCTIONS = [
-    "loadFitAddon",
     "showTerminalMessage",
     "findActualRunningContainerName",
     "getTerminalShellCommand",
     "connectTerminal",
     "createTerminalTab",
     "switchTerminalTab",
-    "disposeTerminalSession",
     "removeTerminalDOM",
     "handleClosedTabFallback",
     "closeTerminalTab",
@@ -34,14 +32,12 @@ TERMINAL_EXPORT_FUNCTIONS = [
 ]
 
 MOVED_FUNCTIONS = [
-    "loadFitAddon",
     "showTerminalMessage",
     "findActualRunningContainerName",
     "getTerminalShellCommand",
     "connectTerminal",
     "createTerminalTab",
     "switchTerminalTab",
-    "disposeTerminalSession",
     "removeTerminalDOM",
     "handleClosedTabFallback",
     "closeTerminalTab",
@@ -54,7 +50,6 @@ MOVED_FUNCTIONS = [
 MAIN_JS_TERMINAL_IMPORTS = [
     "connectTerminal",
     "createTerminalTab",
-    "loadFitAddon",
     "sessionAddNew",
     "initTerminal",
 ]
@@ -86,30 +81,20 @@ def test_terminal_module_exports_its_functions():
 
 
 @pytest.mark.unit
-def test_terminal_module_declares_terminal_global_for_eslint():
-    """Assert static/modules/terminal.js carries an eslint /* global ... */ comment naming Terminal."""
-    terminal_js_path = REPO_ROOT / "static" / "modules" / "terminal.js"
-    assert terminal_js_path.is_file(), (
-        f"Expected terminal module file to exist at {terminal_js_path}; "
-        "issue #430 extracts the /ws/exec terminal client into this module"
-    )
-
-    content = terminal_js_path.read_text(encoding="utf-8")
-    global_comment_match = re.search(r"/\*\s*global\b([^*]*)\*/", content)
-    assert global_comment_match, (
-        "static/modules/terminal.js must include an eslint '/* global ... */' comment "
-        "declaring globals provided outside the ES module graph"
-    )
-    globals_declared = {g.strip() for g in global_comment_match.group(1).split(",") if g.strip()}
-    assert "Terminal" in globals_declared or re.search(r"\bTerminal\b", global_comment_match.group(1)), (
-        "static/modules/terminal.js must declare 'Terminal' in its /* global ... */ header "
-        "so the CI eslint gate passes for the vendored xterm bundle global"
-    )
+def test_terminal_global_is_declared_only_in_the_frame():
+    """xterm runs in the /embed/terminal frame (#486): its script declares the
+    vendored globals, and the dashboard's terminal module names neither."""
+    content = (REPO_ROOT / "static" / "modules" / "terminal.js").read_text(encoding="utf-8")
+    assert not re.search(r"/\*\s*global\b", content)
+    assert not re.search(r"\b(?:new Terminal|FitAddon|WebSocket)\b", content)
+    frame = (REPO_ROOT / "static" / "embed" / "terminal_frame.js").read_text(encoding="utf-8")
+    header = re.search(r"/\*\s*global\b([^*]*)\*/", frame)
+    assert header and {"Terminal", "FitAddon"} <= {g.strip() for g in header.group(1).split(",")}
 
 
 @pytest.mark.unit
 def test_init_terminal_owns_event_listeners():
-    """Assert the change listener and resize listener register inside initTerminal.
+    """Assert the change listener and message listener register inside initTerminal.
 
     Importing a module must have no side effects, so the change event listener
     on #terminal-shell-select and the window resize listener must register inside
@@ -134,12 +119,12 @@ def test_init_terminal_owns_event_listeners():
         "top level, so importing static/modules/terminal.js has no side effects"
     )
 
-    resize_listener_match = re.search(r"addEventListener\(\s*['\"]resize['\"]", content)
-    assert resize_listener_match, (
-        "static/modules/terminal.js must register an event listener for 'resize'"
-    )
-    assert resize_listener_match.start() > init_match.start(), (
-        "the 'resize' listener must register inside initTerminal, not at module "
+    # #486: the frames fit themselves, so the parent has no resize listener;
+    # its one window listener takes the frames' messages.
+    assert not re.search(r"addEventListener\(\s*['\"]resize['\"]", content)
+    message_listener_match = re.search(r"addEventListener\(\s*['\"]message['\"]", content)
+    assert message_listener_match and message_listener_match.start() > init_match.start(), (
+        "the 'message' listener must register inside initTerminal, not at module "
         "top level, so importing static/modules/terminal.js has no side effects"
     )
 

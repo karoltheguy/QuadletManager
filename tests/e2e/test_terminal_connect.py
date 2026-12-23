@@ -1,14 +1,11 @@
 """E2E tests for multi-tab terminal session management (issue #85).
 
-Architecture note — two mocking layers:
-  1. window.WebSocket monkeypatch (add_init_script): Intercepts only /ws/exec/
-     connections and replaces them with a controllable mock.  Tracks all
-     created instances by tab key so tests can close individual tabs.
-     window._closeMockWs(key) simulates a server-side close for a specific tab.
-
-  2. FitAddon stub (injected via _inject_prerequisites): CDN unreachable in
-     test env; we provide a lightweight stub directly so the resize handshake
-     and fitAddon.fit() calls don't throw.
+Architecture note: each terminal tab is an /embed/terminal frame that owns
+xterm and its /ws/exec socket (#486). Tests that only check the tabs keep the
+window.WebSocket monkeypatch (add_init_script also runs inside the frames), so
+no server socket is needed. Tests that read or drive the socket use
+tests.e2e.terminal_frame.ExecSockets, which mocks the server end through
+Playwright and sees sockets opened inside frames.
 
 Only the backend (QM_APP_URL) needs to be running; no live container needed.
 """
@@ -16,6 +13,7 @@ import json
 import pytest
 from playwright.sync_api import Page, expect
 from tests.app_url import BASE_URL
+from tests.e2e.terminal_frame import ExecSockets, wait_until
 
 
 # ── Shared JS injected as an init script ─────────────────────────────────────
@@ -111,8 +109,8 @@ def _inject_prerequisites(
     server_id: int = 1,
     server_name: str = "Mock Server",
 ) -> None:
-    """Set JS globals so connectTerminal() sees a running container, and
-    inject a FitAddon stub so the resize handshake fires without CDN access."""
+    """Set JS globals so connectTerminal() sees a running container. xterm and
+    its fit addon run in the /embed/terminal frame (#486), so nothing is stubbed."""
     page.evaluate(f"""() => {{
         window._selectedContainerStem = '{stem}';
         window._selectedContainerServerId = {server_id};
@@ -124,18 +122,6 @@ def _inject_prerequisites(
             server_name: '{server_name}',
             containers: []
         }};
-
-        // FitAddon stub — CDN unreachable in test env.
-        window._fitAddonLoaded = true;
-        if (!window.FitAddon) {{
-            window.FitAddon = {{
-                FitAddon: class {{
-                    fit() {{}}
-                    proposeDimensions() {{ return {{ cols: 80, rows: 24 }}; }}
-                    activate(t) {{}}
-                }}
-            }};
-        }}
     }}""")
 
 
@@ -281,17 +267,19 @@ def test_close_last_tab_shows_empty_hint(page: Page):
 @pytest.mark.e2e
 def test_ws_natural_close_dims_tab(page: Page):
     """When the server closes the WS the tab gains is-disconnected (dims) but stays open."""
-    page.add_init_script(_WS_MOCK_INIT)
+    # The socket lives in the /embed/terminal frame (#486), so its server end
+    # is mocked with Playwright rather than in the main page.
+    sockets = ExecSockets(page)
     _goto_or_skip(page)
     _inject_prerequisites(page, stem="myapp", server_id=1)
     _open_terminal_pane(page)
 
     _click_connect(page)
     expect(page.locator(".terminal-conn-tab")).to_have_count(1)
+    wait_until(page, lambda: sockets.routes, message="exec socket")
 
     # Simulate server-side close
-    page.evaluate("window._closeMockWsByUrlPart('/ws/exec/1/')")
-    page.wait_for_timeout(100)
+    sockets.route_for("/ws/exec/1/").close(code=1001, reason="test close")
 
     # Tab stays but is dimmed
     expect(page.locator(".terminal-conn-tab")).to_have_count(1)
@@ -301,25 +289,14 @@ def test_ws_natural_close_dims_tab(page: Page):
 @pytest.mark.e2e
 def test_connect_sends_resize_message(page: Page):
     """On connect the JS sends a resize JSON message so the PTY gets initial dimensions."""
-    page.add_init_script(_WS_MOCK_INIT)
+    sockets = ExecSockets(page)
     _goto_or_skip(page)
     _inject_prerequisites(page)
     _open_terminal_pane(page)
 
     _click_connect(page)
-    page.wait_for_timeout(200)
-
-    # Pull sent messages out of the mock WS instance for this tab
-    sent_raw = page.evaluate("""() => {
-        var reg = window._mockWsRegistry;
-        var msgs = [];
-        Object.keys(reg).forEach(function(url) {
-            if (url.indexOf('/ws/exec/') !== -1 && reg[url]._sent) {
-                msgs = msgs.concat(reg[url]._sent);
-            }
-        });
-        return msgs;
-    }""")
+    wait_until(page, lambda: sockets.resizes("/ws/exec/"), message="resize message")
+    sent_raw = sockets.messages("/ws/exec/")
 
     resize_msgs = [m for m in sent_raw if _is_resize_message(m)]
     assert resize_msgs, f"No resize message sent. Messages: {sent_raw}"

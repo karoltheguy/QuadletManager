@@ -52,8 +52,9 @@ def build_csp(nonce: str, *, embed: bool = False) -> str:
     """Return the full Content-Security-Policy header value for the given nonce.
 
     Non-obvious allowances:
-      - style-src keeps 'unsafe-inline' because xterm still runs in the main
-        document and injects <style> elements a nonce cannot cover (#486).
+      - style-src still allows 'unsafe-inline' in the main document. Monaco
+        (#485) and xterm (#486) now run only in /embed/ frames, so #487 can
+        drop it once nothing else in the dashboard needs inline styles.
       - Only the /embed/ policy allows blob: workers (Monaco wraps its web
         workers in a blob URL when its base URL is cross-origin) and data:
         fonts (Monaco's codicon icon font is a base64 data URL in

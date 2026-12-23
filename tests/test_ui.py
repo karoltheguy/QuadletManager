@@ -36,7 +36,8 @@ async def main():
             await asyncio.sleep(2)
             
             print("Focusing terminal")
-            await page.click(".xterm-rows")  # Click to focus the terminal
+            # The terminal runs in its own frame (#486).
+            await page.frame_locator("iframe.terminal-frame").locator(".xterm-rows").click()
             await asyncio.sleep(2)
             
             print("Typing ls")

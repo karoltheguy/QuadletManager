@@ -10,7 +10,7 @@ export const manualStops = new Set(); // tracks serverId:stem that we intentiona
 export const pendingStarts = {}; // tracks stems waiting for active status
 export const chartColorByName = new Map();
 export const monitorChartSelection = new Set();
-export const _terminalTabs = new Map();   // tabKey → { term, ws, fitAddon, tabEl, paneEl }
+export const _terminalTabs = new Map();   // tabKey → { frame, ready, tabEl, paneEl, serverId, containerName, scope, cmd } (#486)
 export const _logTabs = new Map();   // tabKey → { ws, logDiv, tabEl, paneEl, serverId, unitName, scope }
 
 // ── Shared Reassignable Scalars ────────────────────────────
