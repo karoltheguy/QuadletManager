@@ -613,6 +613,23 @@ if role != "editor":
 - **DOM-based XSS Mitigation**: Unsafe `.innerHTML` assignments in frontend scripts are forbidden. Dynamic user-controlled or API data is injected securely using browser-native DOM APIs (`document.createElement` and `.textContent`).
 - **Server HTML Response Handling**: Server-rendered HTML fragments (such as response messages or status toasts) are parsed via browser-native `DOMParser`, and their elements are securely extracted and re-assembled using `.textContent` before insertion.
 
+### Content Security Policy
+
+Every response carries a `Content-Security-Policy` header built by
+[`core/security_headers.py`](core/security_headers.py) in the
+`add_security_headers` middleware of `main.py`, with a fresh script nonce per
+request (#472). Scripts run only from `'self'` or with that nonce.
+
+- **Main document:** `frame-ancestors 'none'`. `style-src` still allows
+  `'unsafe-inline'`, `worker-src` allows `blob:` and `font-src` allows
+  `data:`, all for Monaco and xterm, which inject `<style>` elements with no
+  nonce hook. #485 and #486 move them out so #487 can drop these allowances.
+- **`/embed/` documents (#599):** paths starting with `/embed/` (trailing
+  slash required) get their own policy for those framed editors. It may be
+  framed by the app itself (`frame-ancestors 'self'`), submits no forms
+  (`form-action 'none'`), and states its style, font and worker allowances
+  explicitly, so tightening the main policy never changes it.
+
 ### Sudo Configuration
 
 For rootful (global) scope operations, the app prepends `sudo` to commands. Remote servers require sudoers configuration:
