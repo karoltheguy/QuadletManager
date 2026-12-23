@@ -7,6 +7,7 @@ import asyncio
 import hashlib
 import html
 import os
+from pathlib import Path
 from argon2 import PasswordHasher, exceptions
 import json
 import re
@@ -15,9 +16,10 @@ import shlex
 import time
 
 import aiosqlite
+import core.database as db_module
 from core.database import get_db_connection
 from core import snippets
-from core.crypto import encrypt_private_key
+from core.crypto import write_key_file, encrypt_private_key
 from api.sockets import stream_logs_over_websocket, exec_terminal_over_websocket
 from services.ssh_manager import pool, SSHCommandError
 from services.quadlet_parser import validate_quadlet_syntax, QuadletValidationError
@@ -223,10 +225,12 @@ serializer = URLSafeTimedSerializer(SESSION_SECRET)
 async def ensure_session_secret() -> None:
     """Ensure a stable session secret is available before any cookies are issued.
 
-    If QUADLET_SESSION_SECRET is set, it is used directly (and nothing is persisted
-    to the database). Otherwise a dev secret is loaded from (or persisted to) the
-    `settings` table so signed session cookies survive application restarts. Call
-    this once at startup after init_db().
+    If QUADLET_SESSION_SECRET is set, it is used directly and nothing is
+    persisted. Otherwise a dev secret is loaded from (or persisted to) a
+    `session.key` file (mode 0600) next to the database, so signed session
+    cookies survive restarts. A legacy secret found in the `settings` table is
+    migrated to that file and removed from the table. Call this once at
+    startup after init_db().
     """
     global SESSION_SECRET, serializer
 
@@ -236,31 +240,30 @@ async def ensure_session_secret() -> None:
         serializer = URLSafeTimedSerializer(SESSION_SECRET)
         return
 
-    candidate = secrets.token_hex(32)
-    async with get_db_connection() as db:
-        insert_cursor = await db.execute(
-            "INSERT OR IGNORE INTO settings (key, value) VALUES ('session_secret', ?)",
-            (candidate,),
+    key_file = os.path.join(os.path.dirname(os.path.abspath(db_module.DATABASE_PATH)), "session.key")
+    if os.path.exists(key_file):
+        resolved = (await asyncio.to_thread(Path(key_file).read_text, encoding="utf-8")).strip()
+        logger.warning(
+            "QUADLET_SESSION_SECRET not set; loaded persisted dev session secret "
+            "from %s. Set QUADLET_SESSION_SECRET to a stable value for production.",
+            key_file,
         )
-        await db.commit()
-
-        async with db.execute(
-            "SELECT value FROM settings WHERE key = 'session_secret'"
-        ) as select_cursor:
-            row = await select_cursor.fetchone()
-        resolved = row[0] if row else candidate
-
-        if insert_cursor.rowcount == 0:
-            logger.warning(
-                "QUADLET_SESSION_SECRET not set; loaded persisted dev session secret "
-                "from database. Set QUADLET_SESSION_SECRET to a stable value for production."
-            )
-        else:
-            logger.warning(
-                "QUADLET_SESSION_SECRET not set; generated and persisted a dev session "
-                "secret to the database. This is NOT secure for production. Set "
-                "QUADLET_SESSION_SECRET to a stable value."
-            )
+    else:
+        async with get_db_connection() as db:
+            async with db.execute(
+                "SELECT value FROM settings WHERE key = 'session_secret'"
+            ) as cursor:
+                row = await cursor.fetchone()
+            resolved = row[0] if row else secrets.token_hex(32)
+            await asyncio.to_thread(write_key_file, key_file, resolved)
+            if row:
+                await db.execute("DELETE FROM settings WHERE key = 'session_secret'")
+                await db.commit()
+        logger.warning(
+            "QUADLET_SESSION_SECRET not set; persisted a dev session secret to %s. "
+            "This is NOT secure for production. Set QUADLET_SESSION_SECRET to a stable value.",
+            key_file,
+        )
 
     SESSION_SECRET = resolved
     serializer = URLSafeTimedSerializer(SESSION_SECRET)
