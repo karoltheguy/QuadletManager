@@ -29,6 +29,16 @@ def _database_template(tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
+def _reset_login_throttle():
+    """Every TestClient comes from the same address, so failed logins in one
+    test would otherwise count against the next (#597)."""
+    from api.routes import login_throttle
+    login_throttle.reset()
+    yield
+    login_throttle.reset()
+
+
+@pytest.fixture(autouse=True)
 def isolated_database(_database_template, tmp_path, monkeypatch):
     """Give every test its own SQLite file.
 
