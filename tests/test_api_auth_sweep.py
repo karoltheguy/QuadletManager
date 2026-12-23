@@ -45,7 +45,7 @@ def client():
 def _api_routes():
     return [
         route for route in web_router.routes
-        if isinstance(route, APIRoute) and route.path.startswith("/api")
+        if isinstance(route, APIRoute) and route.path.startswith(("/api", "/embed/"))
     ]
 
 
