@@ -8,6 +8,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.app_page import goto_app
+from tests.e2e.editor_frame import editor_value, wait_for_editor
 from tests.e2e.test_expandable_inspector import MOCK_EDITOR_HTML
 
 pytestmark = pytest.mark.e2e
@@ -46,7 +47,7 @@ def _load_editor(page: Page):
         " '/api/file/1?path=/etc/containers/systemd/test.container&scope=global&name=test.container',"
         " {target: '#editor-pane', swap: 'outerHTML'})"
     )
-    page.wait_for_function("() => window.editor != null", timeout=10_000)
+    return wait_for_editor(page)
 
 
 def test_maximize_button_starts_in_restore_state(page: Page):
@@ -167,20 +168,24 @@ def test_terminal_refits_on_maximize_and_restore(page: Page):
 
 def test_editor_keeps_unsaved_changes_and_relayouts_on_restore(page: Page):
     _goto(page)
-    _load_editor(page)
-    page.evaluate("window.editor.setValue('[Container]\\nImage=unsaved\\n')")
-    page.evaluate("""() => {
+    frame = _load_editor(page)
+    frame.evaluate("() => monaco.editor.getModels()[0].setValue('[Container]\\nImage=unsaved\\n')")
+    # The editor lives in the frame (#601): count the layout requests it receives.
+    frame.evaluate("""() => {
         window._layoutCalls = 0;
-        const original = window.editor.layout.bind(window.editor);
-        window.editor.layout = (...a) => { window._layoutCalls += 1; return original(...a); };
+        window.addEventListener('message', (e) => {
+            if (e.data && e.data.type === 'layout') window._layoutCalls += 1;
+        });
     }""")
 
     page.click(MAXIMIZE)
     page.click(MAXIMIZE)
 
-    assert page.evaluate("window.editor.getValue()") == "[Container]\nImage=unsaved\n"
-    assert page.evaluate("window._layoutCalls") > 0, "Monaco was not re-laid out on restore"
+    assert editor_value(frame) == "[Container]\nImage=unsaved\n"
+    frame.wait_for_function("() => window._layoutCalls > 0", timeout=5_000)
     assert _box(page, "#editor-container")["height"] > 0
+    assert frame.evaluate(
+        "() => document.querySelector('.monaco-editor').getBoundingClientRect().height") > 0
 
 
 def test_loading_a_file_keeps_the_panel_maximized(page: Page):

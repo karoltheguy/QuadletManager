@@ -21,6 +21,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 from tests.e2e.app_page import goto_app
+from tests.e2e.editor_frame import wait_for_editor
 
 
 def _goto(page: Page):
@@ -214,7 +215,7 @@ def test_extend_right_retracts_after_editor_load(page: Page):
         " '/api/file/1?path=/etc/containers/systemd/test.container&scope=global&name=test.container',"
         " {target: '#editor-pane', swap: 'outerHTML'})"
     )
-    page.wait_for_function("() => window.editor != null", timeout=10_000)
+    wait_for_editor(page)
 
     inspector = page.locator("#inspector")
     viewport = page.viewport_size

@@ -49,14 +49,10 @@ BUILTIN_IDENTIFIERS = {
     "typeof",
 }
 
-# Names owned by other modules, not the main script bundle: editor,
-# _quadletLintDetach and _quadletProvidersRegistered belong to
-# static/modules/editor.js, which #468 moved them into.
-OTHER_MODULE_IDENTIFIERS = {
-    "editor",
-    "_quadletLintDetach",
-    "_quadletProvidersRegistered",
-}
+# Names owned by other modules, not the main script bundle. #601 moved the
+# editor into the /embed/editor frame, so window.editor and the lint globals
+# that editor.js kept (_quadletLintDetach, _quadletProvidersRegistered) are gone.
+OTHER_MODULE_IDENTIFIERS = set()
 
 
 @pytest.mark.unit

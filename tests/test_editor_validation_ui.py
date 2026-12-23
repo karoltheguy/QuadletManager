@@ -27,7 +27,7 @@ import re
 
 import pytest
 
-from tests.js_source import read_static_js
+from tests.js_source import STATIC_DIR, read_static_js
 
 EDITOR_PANE_HTML_PATH = os.path.join(
     os.path.dirname(__file__), "..", "templates", "partials", "editor_pane.html"
@@ -133,9 +133,15 @@ class TestMainJsValidation:
 
     @pytest.mark.unit
     def test_validate_quadlet_hits_api_and_uses_monaco_markers(self):
-        assert "/api/validate/" in self.js
-        assert "setModelMarkers" in self.js
-        assert "validation-results" in self.js
+        # The dashboard sends markers over the bridge; only the frame (#601)
+        # calls Monaco, so each half is checked in its own file.
+        editor = (STATIC_DIR / "modules" / "editor.js").read_text(encoding="utf-8")
+        frame = (STATIC_DIR / "embed" / "editor_frame.js").read_text(encoding="utf-8")
+        assert "/api/validate/" in editor
+        assert "setEditorMarkers(" in editor
+        assert "validation-results" in editor
+        assert "setModelMarkers" not in editor
+        assert "monaco.editor.setModelMarkers(model, PARENT_MARKER_OWNER" in frame
 
     @pytest.mark.unit
     def test_save_quadlet_function_defined(self):
@@ -193,13 +199,13 @@ class TestMainJsValidation:
             re.DOTALL,
         )
         assert branch, "expected to locate the `if (!response.ok) { ... }` block in validateQuadlet"
-        assert "throwValidationRequestError(response)" in branch.group(0), (
+        assert "throwValidationRequestError(form, response)" in branch.group(0), (
             "the non-ok branch of validateQuadlet must delegate to "
             "throwValidationRequestError so the error body reaches the user"
         )
 
         match = re.search(
-            r"async function throwValidationRequestError\(response\) \{.*?\n\}",
+            r"async function throwValidationRequestError\(form, response\) \{.*?\n\}",
             self.js,
             re.DOTALL,
         )
@@ -210,7 +216,8 @@ class TestMainJsValidation:
             "throwValidationRequestError must call response.json() to read "
             "the {\"error\": ...} body instead of discarding it"
         )
-        assert "validation-results" in block, (
+        shown = re.search(r"function showResultError\(form, message\) \{.*?\n\}", self.js, re.DOTALL)
+        assert "showResultError(form, message)" in block and shown and "validation-results" in shown.group(0), (
             "throwValidationRequestError must render the error body into "
             "#validation-results so the user actually sees it"
         )

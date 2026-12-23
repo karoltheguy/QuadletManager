@@ -21,6 +21,8 @@ pytestmark = pytest.mark.skipif(
 )
 
 from tests.e2e.app_page import goto_app
+from tests.e2e.editor_frame import wait_for_editor
+from tests.e2e.test_quadlet_lint_e2e import render_editor_pane
 
 
 @pytest.mark.e2e
@@ -41,24 +43,19 @@ def test_editor_follows_theme_toggle_in_follow_mode(page: Page):
     page.evaluate("try { localStorage.removeItem('qm-theme-override'); } catch (e) {}")
     page.evaluate("document.documentElement.setAttribute('data-theme', 'light')")
 
-    # Inject a Monaco editor into #editor-pane, starting theme following light (vs).
+    # Open a real pane (#601: the editor runs in the /embed/editor frame), on
+    # the Containers tab so the pane is displayed. Follow mode makes it start light.
+    html = render_editor_pane("web.container", "[Container]\nImage=\n")
+    page.route("**/api/file/**", lambda route: route.fulfill(
+        status=200, headers={"Content-Type": "text/html"}, body=html))
+    page.click("[data-tab='containers']")
     page.evaluate(
-        "() => {"
-        "  var pane = document.getElementById('editor-pane');"
-        "  pane.innerHTML = '<div id=\"editor-container\" style=\"height:300px;width:100%\"></div>';"
-        "  require(['vs/editor/editor.main'], function() {"
-        "    if (window.editor) { window.editor.dispose(); }"
-        "    window.editor = monaco.editor.create("
-        "      document.getElementById('editor-container'),"
-        "      { value: '[Container]\\nImage=\\n', language: 'ini', theme: 'vs', automaticLayout: true }"
-        "    );"
-        "  });"
-        "}"
-    )
-    page.wait_for_function("() => window.editor != null", timeout=10_000)
+        "() => htmx.ajax('GET', '/api/file/1?path=/etc/containers/systemd/web.container"
+        "&scope=global&name=web.container', {target: '#editor-pane', swap: 'outerHTML'})")
+    frame = wait_for_editor(page, "web.container")
 
     # Sanity: the editor starts light (vs, not vs-dark).
-    page.wait_for_function(
+    frame.wait_for_function(
         "() => { var e = document.querySelector('.monaco-editor');"
         " return e && e.classList.contains('vs') && !e.classList.contains('vs-dark'); }",
         timeout=10_000,
@@ -74,7 +71,7 @@ def test_editor_follows_theme_toggle_in_follow_mode(page: Page):
     # Assert: in follow mode the editor must now be dark too. With the bug present,
     # toggleTheme() throws in applyChartTheme() before applyEditorTheme() runs, so the
     # editor stays 'vs' and this wait times out (RED for the right reason).
-    page.wait_for_function(
+    frame.wait_for_function(
         "() => { var e = document.querySelector('.monaco-editor');"
         " return e && e.classList.contains('vs-dark'); }",
         timeout=5_000,
