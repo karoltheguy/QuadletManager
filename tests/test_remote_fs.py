@@ -58,12 +58,11 @@ async def test_quadlet_dir_for_scope_user_is_absolute(mock_pool):
 
 @pytest.mark.asyncio
 @pytest.mark.unit
-async def test_write_remote_file_quotes_path_and_content(mock_pool):
+async def test_write_remote_file_quotes_path_and_passes_sudo(mock_pool):
     await write_remote_file(1, "/etc/containers/systemd/a b.container", "[Container]\n", use_sudo=True)
     cmd = mock_pool.execute_command.call_args[0][1]
-    assert "sudo tee '/etc/containers/systemd/a b.container'" in cmd
-    assert cmd.startswith("printf '%s' ")
-    assert mock_pool.execute_command.call_args[1]["use_sudo"] is False
+    assert cmd == "tee '/etc/containers/systemd/a b.container' > /dev/null"
+    assert mock_pool.execute_command.call_args[1]["use_sudo"] is True
 
 
 @pytest.mark.asyncio
@@ -73,3 +72,16 @@ async def test_write_remote_file_without_sudo(mock_pool):
     cmd = mock_pool.execute_command.call_args[0][1]
     assert "sudo" not in cmd
     assert "tee /home/alice/.config/containers/systemd/x.container" in cmd
+    assert mock_pool.execute_command.call_args[1]["use_sudo"] is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.unit
+async def test_write_remote_file_sends_content_over_stdin(mock_pool):
+    # Argv is world-readable in /proc on the remote host (#507).
+    content = "[Container]\nEnvironment=TOKEN=TOPSECRET\n"
+    await write_remote_file(1, "/etc/containers/systemd/a.container", content, use_sudo=True)
+    cmd = mock_pool.execute_command.call_args[0][1]
+    assert "TOPSECRET" not in cmd
+    assert "printf" not in cmd
+    assert mock_pool.execute_command.call_args[1]["stdin"] == content

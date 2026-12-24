@@ -1224,6 +1224,13 @@ async def new_file_modal(request: Request, server_id: int | None = None, role: s
         "preselected_server_id": server_id,
     })
 
+# The types the tree scanner lists. A name starts alphanumeric like a systemd
+# unit, and carries no quote, space or bracket: it ends up in data attributes
+# and selectors in the browser (#509).
+CREATABLE_QUADLET_TYPES = frozenset({"container", "volume", "network", "pod"})
+_QUADLET_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.@-]*")
+
+
 @router.post("/api/create", response_class=HTMLResponse, responses=EDITOR_PATH_CONFINED_RESPONSES)
 async def create_new_quadlet(
     request: Request,
@@ -1235,7 +1242,14 @@ async def create_new_quadlet(
 ):
     if role != "editor":
         raise HTTPException(status_code=403, detail="Viewer role cannot create files.")
-        
+    if quadlet_type not in CREATABLE_QUADLET_TYPES:
+        raise HTTPException(status_code=400, detail="Unknown quadlet type.")
+    if not _QUADLET_NAME_RE.fullmatch(name):
+        raise HTTPException(
+            status_code=400,
+            detail="Name must start with a letter or digit and use only letters, digits, '_', '.', '@' or '-'.",
+        )
+
     async with get_db_connection() as db, db.execute("SELECT content FROM templates WHERE type = ? LIMIT 1", (quadlet_type,)) as cursor:
         row = await cursor.fetchone()
         content = row[0] if row else f"[{quadlet_type.capitalize()}]\n"
