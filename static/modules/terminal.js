@@ -1,6 +1,7 @@
-/* global Terminal */
 /**
- * Real-time interactive terminal over WebSocket (/ws/exec) and tab management.
+ * Terminal tabs. Each tab holds an /embed/terminal frame that owns xterm and
+ * its /ws/exec socket (#486); this module only manages the tabs and talks to
+ * the frames over postMessage ({qm: 'terminal', v: 1}).
  */
 
 import { state, _terminalTabs, runningContainersBySid,
@@ -9,9 +10,47 @@ import { openBottomPanel, switchBottomTab,
          refreshSessionsStripVisibility } from '@qm/panel';
 import { tailLogsFromPanel } from '@qm/logs';
 
-// ── Terminal Session Management ──────────────────────────
-export function loadFitAddon(callback) {
-    callback();
+const PROTOCOL = 'terminal';
+const VERSION = 1;
+
+function post(session, type, fields) {
+    session.frame.contentWindow.postMessage(
+        { qm: PROTOCOL, v: VERSION, type: type, ...fields }, location.origin);
+}
+
+function isLive(session) {
+    return Boolean(session.frame?.isConnected && session.frame.contentWindow !== null);
+}
+
+// Move keyboard focus into the shown frame, once it can take it.
+function focusSession(session) {
+    if (!session.ready || !isLive(session)) return;
+    session.frame.focus();
+    post(session, 'focus', {});
+}
+
+function onFrameReady(key, session) {
+    if (session.ready) return;
+    session.ready = true;
+    post(session, 'connect', {
+        serverId: Number(session.serverId),
+        containerName: session.containerName,
+        scope: session.scope,
+        cmd: session.cmd,
+    });
+    if (key === state._activeTerminalTabKey) focusSession(session);
+}
+
+function onFrameMessage(event) {
+    if (event.origin !== location.origin) return;
+    const msg = event.data;
+    if (msg === null || typeof msg !== 'object' || msg.qm !== PROTOCOL || msg.v !== VERSION) return;
+    _terminalTabs.forEach(function(session, key) {
+        // A detached frame's contentWindow is null: never match a null source.
+        if (!isLive(session) || event.source !== session.frame.contentWindow) return;
+        if (msg.type === 'ready') onFrameReady(key, session);
+        else if (msg.type === 'closed') session.tabEl.classList.add('is-disconnected');
+    });
 }
 
 export function showTerminalMessage(msg) {
@@ -80,9 +119,7 @@ export function connectTerminal() {
     }
 
     openBottomPanel('terminal');
-    loadFitAddon(function() {
-        createTerminalTab(tabKey, serverId, actualContainerName, cmd, scope);
-    });
+    createTerminalTab(tabKey, serverId, actualContainerName, cmd, scope);
 }
 
 export function createTerminalTab(tabKey, serverId, containerName, cmd, scope) {
@@ -121,14 +158,16 @@ export function createTerminalTab(tabKey, serverId, containerName, cmd, scope) {
         tabsEl.classList.add('has-tabs');
     }
 
-    // ── xterm pane div ──────────────────────────────────
+    // ── Terminal frame ─────────────────────────────────────
     const paneEl = document.createElement('div');
     paneEl.className = 'terminal-tab-pane hidden';
     paneEl.dataset.key = tabKey;
 
-    const xtermDiv = document.createElement('div');
-    xtermDiv.className = 'xterm-container';
-    paneEl.appendChild(xtermDiv);
+    const frame = document.createElement('iframe');
+    frame.className = 'terminal-frame';
+    frame.title = 'Terminal: ' + label;
+    frame.src = '/embed/terminal';
+    paneEl.appendChild(frame);
 
     const bodyEl = document.getElementById('terminal-tabs-body');
     if (bodyEl) bodyEl.appendChild(paneEl);
@@ -137,63 +176,9 @@ export function createTerminalTab(tabKey, serverId, containerName, cmd, scope) {
     const hint = document.getElementById('terminal-empty-hint');
     if (hint) hint.classList.add('hidden');
 
-    // Toggle DOM visibility BEFORE creating xterm to avoid 0x0 size calculation
-    _terminalTabs.set(tabKey, { tabEl: tabEl, paneEl: paneEl, serverId: serverId, containerName: containerName, scope: scope, cmd: cmd });
+    // The frame asks for its connection with `ready`; see onFrameReady.
+    _terminalTabs.set(tabKey, { frame: frame, ready: false, tabEl: tabEl, paneEl: paneEl, serverId: serverId, containerName: containerName, scope: scope, cmd: cmd });
     switchTerminalTab(tabKey);
-
-    // ── xterm instance ──────────────────────────────────
-    const term = new Terminal({ rows: 24, cols: 80, cursorBlink: true });
-    term.open(xtermDiv);
-
-    const fitAddon = new window.FitAddon.FitAddon();
-    term.loadAddon(fitAddon);
-
-    // ── WebSocket ───────────────────────────────────────
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = protocol + '//' + window.location.host
-        + '/ws/exec/' + serverId + '/' + encodeURIComponent(containerName)
-        + '?scope=' + encodeURIComponent(scope) + '&cmd=' + encodeURIComponent(cmd);
-    const ws = new WebSocket(wsUrl);
-    ws.binaryType = 'arraybuffer';
-
-    ws.onopen = function() {
-        fitAddon.fit();
-        const dims = fitAddon.proposeDimensions();
-        ws.send(JSON.stringify({
-            type: 'resize',
-            cols: dims ? dims.cols : 80,
-            rows: dims ? dims.rows : 24
-        }));
-        term.onData(function(data) {
-            if (ws.readyState === WebSocket.OPEN) ws.send(data);
-        });
-    };
-
-    ws.onmessage = function(e) {
-        term.write(e.data instanceof ArrayBuffer ? new Uint8Array(e.data) : e.data);
-    };
-
-    ws.onerror = function() {
-        term.write('\r\n\u001b[31mConnection error\u001b[0m\r\n');
-    };
-
-    ws.onclose = function(evt) {
-        if (evt?.code === 4403) {
-            term.write('\r\n\u001b[31m[terminal access requires the editor role]\u001b[0m\r\n');
-        } else {
-            term.write('\r\n\u001b[2m[session closed]\u001b[0m\r\n');
-        }
-        tabEl.classList.add('is-disconnected');
-    };
-
-    _terminalTabs.set(tabKey, { term: term, ws: ws, fitAddon: fitAddon, tabEl: tabEl, paneEl: paneEl, serverId: serverId, containerName: containerName, scope: scope, cmd: cmd });
-
-    setTimeout(function() {
-        if (ws.readyState === WebSocket.OPEN) {
-            fitAddon.fit();
-        }
-        term.focus();
-    }, 10);
 }
 
 export function switchTerminalTab(key) {
@@ -211,17 +196,9 @@ export function switchTerminalTab(key) {
 
     switchBottomTab('terminal');
 
+    // The frame fits itself when it is shown; it only needs the focus.
     const session = _terminalTabs.get(key);
-    if (session?.fitAddon) {
-        setTimeout(function() { session.fitAddon.fit(); }, 50);
-    }
-}
-
-export function disposeTerminalSession(session) {
-    if (session.ws && session.ws.readyState !== WebSocket.CLOSED) {
-        session.ws.close();
-    }
-    try { session.term.dispose(); } catch { /* xterm may throw if initialized on a hidden element */ }
+    if (session) focusSession(session);
 }
 
 export function removeTerminalDOM(session) {
@@ -244,7 +221,7 @@ export function closeTerminalTab(key) {
     const session = _terminalTabs.get(key);
     if (!session) return;
 
-    disposeTerminalSession(session);
+    // Removing the frame unloads it, and its pagehide closes the socket.
     removeTerminalDOM(session);
 
     _terminalTabs.delete(key);
@@ -274,20 +251,6 @@ export function initTerminal() {
         });
     }
 
-    // ── Global window resize handler for the active terminal tab ────────────────
-    window.addEventListener('resize', function() {
-        const key = state._activeTerminalTabKey;
-        if (!key) return;
-        const session = _terminalTabs.get(key);
-        if (!session?.fitAddon) return;
-        session.fitAddon.fit();
-        if (session.ws?.readyState === WebSocket.OPEN) {
-            const dims = session.fitAddon.proposeDimensions();
-            session.ws.send(JSON.stringify({
-                type: 'resize',
-                cols: dims ? dims.cols : 80,
-                rows: dims ? dims.rows : 24
-            }));
-        }
-    });
+    // One listener for every terminal frame's messages.
+    window.addEventListener('message', onFrameMessage);
 }

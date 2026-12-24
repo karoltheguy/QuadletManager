@@ -19,11 +19,18 @@ import pytest
 
 BASE_DIR = os.path.join(os.path.dirname(__file__), "..")
 DASHBOARD_HTML_PATH = os.path.join(BASE_DIR, "templates", "dashboard.html")
+# #486: xterm runs in the /embed/terminal frame, so its assets load there.
+EMBED_TERMINAL_HTML_PATH = os.path.join(BASE_DIR, "templates", "embed_terminal.html")
 PACKAGE_JSON_PATH = os.path.join(BASE_DIR, "package.json")
 
 
 def _dashboard_html():
     with open(DASHBOARD_HTML_PATH, encoding="utf-8") as f:
+        return f.read()
+
+
+def _embed_terminal_html():
+    with open(EMBED_TERMINAL_HTML_PATH, encoding="utf-8") as f:
         return f.read()
 
 
@@ -48,15 +55,16 @@ def _vendored_script_re(filename):
 
 @pytest.mark.unit
 def test_xterm_scripts_are_vendored():
-    html = _dashboard_html()
+    html = _embed_terminal_html()
+    assert "vendor/xterm" not in _dashboard_html(), "dashboard.html must not load xterm (#486)"
     assert _vendored_script_re("xterm.js").search(html), (
-        "Expected dashboard.html to load xterm from the vendored path "
+        "Expected embed_terminal.html to load xterm from the vendored path "
         "/static/vendor/xterm/xterm.js, either directly or via "
         "asset_url('vendor/xterm/xterm.js'). "
         "Without this, xterm is still being loaded from the committed root path."
     )
     assert _vendored_script_re("xterm-addon-fit.js").search(html), (
-        "Expected dashboard.html to load the xterm fit addon from the vendored path "
+        "Expected embed_terminal.html to load the xterm fit addon from the vendored path "
         "/static/vendor/xterm/xterm-addon-fit.js, either directly or via "
         "asset_url('vendor/xterm/xterm-addon-fit.js'). Without this, the fit "
         "addon is still being loaded from the committed root path."
@@ -65,7 +73,8 @@ def test_xterm_scripts_are_vendored():
 
 @pytest.mark.unit
 def test_xterm_css_is_vendored():
-    html = _dashboard_html()
+    html = _embed_terminal_html()
+    assert "vendor/xterm" not in _dashboard_html(), "dashboard.html must not load xterm (#486)"
     css_re = re.compile(
         r'<link rel="stylesheet" href="(?:'
         r'/static/vendor/xterm/xterm\.css(?:\?v=[^"]*)?'
@@ -74,7 +83,7 @@ def test_xterm_css_is_vendored():
         r')">'
     )
     assert css_re.search(html), (
-        "Expected dashboard.html to load the xterm stylesheet from the vendored path "
+        "Expected embed_terminal.html to load the xterm stylesheet from the vendored path "
         "/static/vendor/xterm/xterm.css, either directly or via "
         "asset_url('vendor/xterm/xterm.css'). Without this, the "
         "xterm CSS is still being loaded from the committed root path."

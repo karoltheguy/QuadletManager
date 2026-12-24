@@ -537,6 +537,15 @@ login_throttle = LoginThrottle()
 LOGIN_THROTTLED = "Too many failed login attempts. Try again later."
 
 
+@router.get("/embed/terminal", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
+async def embed_terminal(request: Request, role: str = Depends(get_current_user_role)):
+    """xterm on its own, for a same-origin iframe under the /embed/ policy (#486).
+
+    The connection details arrive by postMessage, so nothing here reads the URL.
+    """
+    return templates.TemplateResponse(request, "embed_terminal.html", {})
+
+
 def _login_client(request) -> str:
     """The client address uvicorn resolved, honouring only trusted proxies."""
     return request.client.host if request.client else "unknown"

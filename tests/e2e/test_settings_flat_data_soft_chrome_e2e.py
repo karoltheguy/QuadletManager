@@ -24,7 +24,7 @@ pytestmark = pytest.mark.skipif(
     reason="Playwright is not installed in this environment"
 )
 
-from tests.e2e.app_page import goto_app
+from tests.e2e.app_page import add_page_style, goto_app
 
 
 # ── WCAG contrast helpers (mirrors tests/test_brand_teal_contrast.py) ──
@@ -87,9 +87,7 @@ def _goto_settings(page: Page):
     # frame instead of the settled value. WCAG contrast is a statement
     # about the settled state, so suppress transitions/animations for the
     # page before any assertions run.
-    page.add_style_tag(
-        content="*, *::before, *::after { transition: none !important; animation: none !important; }"
-    )
+    add_page_style(page, "*, *::before, *::after { transition: none !important; animation: none !important; }")
     page.click("button.nav-item:has-text('Settings')")
     expect(page.locator("#settings-pane")).to_be_visible()
 

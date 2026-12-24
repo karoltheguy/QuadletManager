@@ -147,23 +147,9 @@ def test_other_views_are_unaffected(page: Page):
     assert all(_close(box[k], plain[k]) for k in ("x", "y", "width", "height")), (box, plain)
 
 
-def test_terminal_refits_on_maximize_and_restore(page: Page):
-    _goto(page)
-    # A terminal session stand-in whose fit addon counts calls. fitActiveTerminal()
-    # fits the active tab's addon; a real session needs a live container.
-    page.evaluate("""async () => {
-        const { state, _terminalTabs } = await import('@qm/state');
-        window._fitCalls = 0;
-        state._activeTerminalTabKey = 'probe';
-        _terminalTabs.set('probe', { fitAddon: { fit() { window._fitCalls += 1; } } });
-    }""")
-
-    page.click(MAXIMIZE)
-    maximized = page.evaluate("window._fitCalls")
-    page.click(MAXIMIZE)
-
-    assert maximized > 0, "terminal was not refit on maximize"
-    assert page.evaluate("window._fitCalls") > maximized, "terminal was not refit on restore"
+# The terminal's refit on maximize and restore is covered by
+# test_terminal_framed_e2e.py::test_maximize_and_restore_resize_the_pty, which
+# watches the PTY resize messages the /embed/terminal frame sends (#486).
 
 
 def test_editor_keeps_unsaved_changes_and_relayouts_on_restore(page: Page):

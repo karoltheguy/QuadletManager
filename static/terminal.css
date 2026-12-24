@@ -92,32 +92,16 @@
     font-size: 0.8rem;
 }
 
-.xterm-container {
+/* Each terminal tab is an /embed/terminal frame (#486); xterm's own styles
+   live in static/embed_terminal.css, inside the frame. */
+.terminal-frame {
+    display: block;
+    width: 100%;
+    min-height: 200px;
     background-color: #000;
     border: 1px solid var(--border-color);
     border-radius: 0.375rem;
-    padding: 0.5rem;
-    min-height: 200px;
-    height: 400px;
-    overflow: hidden;
-    font-family: monospace;
 }
-
-.xterm-container .xterm {
-    height: 100%;
-}
-
-.xterm {
-    padding: 0;
-    font-size: 12px;
-    line-height: 1.2;
-}
-
-.xterm-viewport { background-color: #000; }
-
-.xterm-screen { background-color: #000; }
-
-.xterm-cursor-block { background-color: #4ade80; color: #000; }
 
 /* ── Form inputs: inset wells ── */
 .form-control,
@@ -493,11 +477,10 @@ body.view-settings #bottom-panel-resize-handle { display: none !important; }
     display: none;
 }
 
-/* xterm inside a tab pane fills all available space */
-.terminal-tab-pane .xterm-container {
+/* The terminal frame inside a tab pane fills all available space */
+.terminal-tab-pane .terminal-frame {
     flex: 1;
     min-height: 0;
-    height: auto;
 }
 
 /* Empty state shown when no terminals are open */

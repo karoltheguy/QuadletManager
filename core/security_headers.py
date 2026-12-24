@@ -17,7 +17,7 @@ def generate_nonce() -> str:
 _DEFAULT_DIRECTIVES = (
     ("default-src", "'self'"),
     ("script-src", "'self' 'nonce-{nonce}'"),
-    ("style-src", "'self' 'unsafe-inline' https://fonts.googleapis.com"),
+    ("style-src", "'self' 'nonce-{nonce}' https://fonts.googleapis.com"),
     ("font-src", "'self' https://fonts.gstatic.com"),
     ("img-src", "'self' data:"),
     ("connect-src", "'self'"),
@@ -30,7 +30,7 @@ _DEFAULT_DIRECTIVES = (
 
 # Documents under /embed/ run Monaco (#485) and xterm (#486) in same-origin
 # iframes. Both inject <style> elements with no nonce hook, so these frames
-# keep style-src 'unsafe-inline' while the main document can drop it (#487).
+# keep style-src 'unsafe-inline' while the main document drops it (#487).
 # Their allowances are spelled out here rather than inherited, so tightening
 # the default policy never changes them by accident.
 EMBED_PATH_PREFIX = "/embed/"
@@ -52,8 +52,12 @@ def build_csp(nonce: str, *, embed: bool = False) -> str:
     """Return the full Content-Security-Policy header value for the given nonce.
 
     Non-obvious allowances:
-      - style-src keeps 'unsafe-inline' because xterm still runs in the main
-        document and injects <style> elements a nonce cannot cover (#486).
+      - style-src has no 'unsafe-inline' (#487): the app's own <style>
+        elements carry the request nonce (#483), no template uses a style=
+        attribute (#481), and Monaco and xterm, which inject <style> elements
+        no nonce can reach, run in /embed/ frames (#485, #486). Setting
+        element.style from JavaScript goes through the CSSOM, which the
+        policy does not block.
       - Only the /embed/ policy allows blob: workers (Monaco wraps its web
         workers in a blob URL when its base URL is cross-origin) and data:
         fonts (Monaco's codicon icon font is a base64 data URL in

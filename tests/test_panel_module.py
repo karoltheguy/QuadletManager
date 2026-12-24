@@ -20,7 +20,6 @@ REPO_ROOT = pathlib.Path(__file__).parent.parent
 
 PANEL_EXPORT_FUNCTIONS = [
     "openBottomPanel",
-    "fitActiveTerminal",
     "toggleBottomPanel",
     "toggleBottomPanelExpand",
     "toggleBottomPanelMaximize",
@@ -31,7 +30,6 @@ PANEL_EXPORT_FUNCTIONS = [
 
 PANEL_FUNCTIONS = [
     "openBottomPanel",
-    "fitActiveTerminal",
     "toggleBottomPanel",
     "toggleBottomPanelExpand",
     "switchBottomTab",

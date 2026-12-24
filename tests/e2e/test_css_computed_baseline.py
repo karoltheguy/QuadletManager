@@ -37,7 +37,7 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from tests.app_url import BASE_URL
-from tests.e2e.app_page import goto_app
+from tests.e2e.app_page import add_page_style, goto_app
 
 PROPS = [
     "color", "background-color", "border-top-color", "border-top-width",
@@ -96,9 +96,7 @@ def _capture(page: Page, theme: str, density: str):
     page.evaluate("localStorage.clear()")
     page.goto(BASE_URL + "/", wait_until="load")
     page.wait_for_timeout(1500)
-    page.add_style_tag(
-        content="*,*::before,*::after{transition:none!important;animation:none!important}"
-    )
+    add_page_style(page, "*,*::before,*::after{transition:none!important;animation:none!important}")
     page.evaluate(f"document.documentElement.setAttribute('data-theme', {theme!r})")
     if density == "normal":
         page.evaluate("document.documentElement.removeAttribute('data-density')")
