@@ -82,12 +82,11 @@ def test_dashboard_style_nonce_matches_the_csp_header(client):
     assert response.status_code == 200, f"Expected status code 200, got {response.status_code}"
 
     csp_header = response.headers.get("Content-Security-Policy", "")
-    # The nonce is read from script-src because style-src carries no nonce token
-    # yet. Both directives share the one per-request nonce, so this stays valid
-    # when #487 adds it to style-src.
-    header_nonce_match = re.search(r"script-src\s+[^;]*'nonce-([A-Za-z0-9_-]+)'", csp_header)
+    # #487 put the request nonce in style-src, which is the directive that
+    # admits this <style>.
+    header_nonce_match = re.search(r"style-src\s+[^;]*'nonce-([A-Za-z0-9_-]+)'", csp_header)
     assert header_nonce_match is not None, (
-        f"Content-Security-Policy header must include a 'nonce-...' token in script-src. Header: {csp_header}"
+        f"Content-Security-Policy header must include a 'nonce-...' token in style-src. Header: {csp_header}"
     )
     header_nonce = header_nonce_match.group(1)
 

@@ -699,8 +699,11 @@ Every response carries a `Content-Security-Policy` header built by
 `add_security_headers` middleware of `main.py`, with a fresh script nonce per
 request (#472). Scripts run only from `'self'` or with that nonce.
 
-- **Main document:** `frame-ancestors 'none'`. `style-src` still allows
-  `'unsafe-inline'`, which #487 drops. Monaco runs in the `/embed/editor`
+- **Main document:** `frame-ancestors 'none'`. `style-src` allows `'self'`,
+  the request nonce and Google Fonts, but not `'unsafe-inline'` (#487): the
+  app's `<style>` elements carry the nonce, and no template uses a `style=`
+  attribute (JavaScript sets styles through the CSSOM, which CSP does not
+  block). Monaco runs in the `/embed/editor`
   frame (#485) and xterm in `/embed/terminal` frames (#486), so the main
   document loads neither of them nor quadlet-lint, and its `worker-src` and
   `font-src` no longer allow `blob:` or `data:` (#602). When a session expires,

@@ -214,3 +214,31 @@ def test_embed_editor_keeps_monaco_allowances(client):
     parsed = parse_csp_header(response.headers.get("Content-Security-Policy", ""))
     assert "data:" in parsed.get("font-src", [])
     assert "blob:" in parsed.get("worker-src", [])
+
+
+@pytest.mark.unit
+def test_style_src_forbids_unsafe_inline(client):
+    """style-src allows only 'self', the per-request nonce and Google Fonts (#487).
+
+    Monaco and xterm, which inject <style> elements a nonce cannot reach, run
+    in /embed/ frames with their own policy (#485, #486), so the main document
+    no longer needs 'unsafe-inline'. Its own <style> elements carry the nonce
+    (#483), and there is no style-src-attr or style-src-elem escape hatch.
+    """
+    response = client.get("/")
+    assert response.status_code == 200, f"Expected status code 200, got {response.status_code}"
+    parsed = parse_csp_header(response.headers.get("Content-Security-Policy", ""))
+    style_src = parsed.get("style-src")
+    assert style_src is not None, "Content-Security-Policy header must include a 'style-src' directive"
+    assert "'unsafe-inline'" not in style_src, f"style-src must not contain 'unsafe-inline', got {style_src}"
+    nonce = [t for t in parsed["script-src"] if t.startswith("'nonce-")]
+    assert style_src == ["'self'", *nonce, "https://fonts.googleapis.com"], style_src
+    assert "style-src-attr" not in parsed and "style-src-elem" not in parsed
+
+
+@pytest.mark.unit
+def test_embed_documents_keep_inline_styles(client):
+    """The /embed/ frames still run Monaco and xterm, which need them."""
+    response = client.get("/embed/terminal")
+    parsed = parse_csp_header(response.headers.get("Content-Security-Policy", ""))
+    assert "'unsafe-inline'" in parsed["style-src"]

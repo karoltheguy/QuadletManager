@@ -20,3 +20,22 @@ def goto_app(page, path="/", **kwargs):
         return page.goto(BASE_URL + path, **kwargs)
     except Exception:
         pytest.skip(f"Backend is not running at {BASE_URL} — skipping E2E tests.")
+
+
+def add_page_style(page, css):
+    """Inject a <style> carrying the page's CSP nonce.
+
+    The main document's style-src has no 'unsafe-inline' (#487), so
+    Playwright's add_style_tag, which adds an un-nonced <style>, is refused.
+    This reads the nonce off the import map the way theme.js does (the IDL
+    .nonce property keeps it after the attribute is blanked).
+    """
+    page.evaluate(
+        """(css) => {
+            const style = document.createElement('style');
+            style.nonce = document.querySelector('script[type="importmap"]').nonce;
+            style.textContent = css;
+            document.head.appendChild(style);
+        }""",
+        css,
+    )
