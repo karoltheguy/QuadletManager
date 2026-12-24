@@ -179,6 +179,32 @@ The module is loaded once from [`templates/dashboard.html`](templates/dashboard.
 
 Issue #202 added the linter's **completion, hover and code-action providers** on top of the diagnostics, and their lifecycle is deliberately the *opposite* of everything above. Diagnostics attach per model and are torn down per pane swap; the providers register **globally against the `ini` language id** (via `registerQuadletLintProviders()`, also parked on `window`) and are registered **exactly once for the page's lifetime**, guarded by a `window._quadletProvidersRegistered` flag. Two consequences follow, both intentional. First, the registration call sits at the **top of the editor pane's `require()` callback, ahead of the per-pane liveness guards** — provider registration is global, not per-pane, so gating it behind those guards would let a fast first-pane swap skip it permanently (the `quadlet-lint-ready` listener is `{once:true}`, so there is no second chance on that path). Second, the returned disposables are **intentionally dropped, never disposed**: the dashboard is a single-page shell that never navigates away without a full unload, and it hosts exactly one Monaco editor on exactly one language, so keeping them would be dead code. Both the no-disposal and the `ini`-scope decisions rest on those two assumptions (single editor, single language, no client-side navigation); a code comment in [`static/quadlet_lint.js`](static/quadlet_lint.js) flags them so a future change breaking either doesn't silently regress.
 
+#### [`static/embed/editor_frame.js`](static/embed/editor_frame.js) — Monaco in a frame (#600)
+
+Monaco injects `<style>` elements with no nonce hook, so it is moving out of
+the main document into a same-origin iframe served at `GET /embed/editor`,
+under the `/embed/` CSP (#599). The page loads Monaco, quadlet-lint (a
+one-entry import map: the frame sees no dashboard module) and the frame
+script, which owns the model, the linter and the theme. All three invariants
+above hold inside the frame: the model URI is `monaco.Uri.file(fileName)`,
+`setMarkers` from the parent only ever writes owner `'quadlet'`, and each
+`load` detaches the linter and the old model from the editor before
+disposing it.
+
+The dashboard drives it over `postMessage`, protocol version 1, every message
+shaped `{qm: 'editor', v: 1, type, ...}`:
+
+- frame → parent: `ready` (once Monaco and the lint providers are loaded),
+  `change` (each edit), `value {id, content}`;
+- parent → frame: `load {fileName, content, language, theme}`,
+  `getValue {id}`, `setMarkers {owner, markers}` with `'error' | 'warning'`
+  severities, `setTheme {theme: 'vs' | 'vs-dark'}`, `layout`.
+
+The frame acts only on messages whose `origin` is its own and whose `source`
+is its parent window, and posts replies to its own origin only. Opened
+directly rather than framed, it does nothing. The dashboard still mounts
+Monaco itself until #601 switches it to the frame.
+
 ---
 
 ## Frontend Components
@@ -863,6 +889,7 @@ flowchart TD
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/` | Main dashboard |
+| GET | `/embed/editor` | Monaco in a frame for the dashboard, driven over `postMessage` (#600) |
 | GET | `/api/servers` | Server list (HTML partial) |
 | GET | `/api/overview` | Dashboard overview statistics |
 | GET | `/api/quadlets/{server_id}` | File tree (HTML partial), read from the `quadlets` table, never a live scan |
