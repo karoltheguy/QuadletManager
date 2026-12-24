@@ -44,8 +44,8 @@ def build_unit_state_command(unit_names: list[str], scope: str) -> str:
     quoted_names = " ".join(shlex.quote(unit_name) for unit_name in unit_names)
 
     if scope == 'user':
-        return f"{ROOTLESS_ENV_PREFIX} systemctl --user show {quoted_names} --property={_UNIT_SHOW_PROPERTIES}"
-    return f"systemctl show {quoted_names} --property={_UNIT_SHOW_PROPERTIES}"
+        return f"{ROOTLESS_ENV_PREFIX} systemctl --user show --property={_UNIT_SHOW_PROPERTIES} -- {quoted_names}"
+    return f"systemctl show --property={_UNIT_SHOW_PROPERTIES} -- {quoted_names}"
 
 
 def parse_systemctl_show(output: str) -> dict:

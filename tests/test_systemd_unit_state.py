@@ -7,7 +7,7 @@ tests/test_stats_engine.py.
 import pytest
 from unittest.mock import AsyncMock, patch
 
-from services.systemd_manager import parse_systemctl_show, fetch_unit_states
+from services.systemd_manager import build_unit_state_command, fetch_unit_states, parse_systemctl_show
 from services.stats_engine import ROOTLESS_ENV_PREFIX
 
 
@@ -225,3 +225,20 @@ async def test_return_value_equals_parsed_dict(mock_pool):
     result = await fetch_unit_states(1, ["web.service"], scope="global")
 
     assert result == parse_systemctl_show(stdout)
+
+
+# =============================================================================
+# build_unit_state_command - option/operand separation
+# =============================================================================
+
+
+@pytest.mark.parametrize("scope", ["global", "user"])
+@pytest.mark.unit
+def test_unit_names_are_the_only_operands_after_the_option_terminator(scope):
+    """Everything after `--` is a unit name, so systemctl never parses one as an option."""
+    cmd = build_unit_state_command(["web.service", "db.service"], scope)
+
+    options, _, operands = cmd.partition(" -- ")
+
+    assert operands.split() == ["web.service", "db.service"]
+    assert "--property=" in options
