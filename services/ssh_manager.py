@@ -2,9 +2,10 @@ import asyncio
 import asyncssh
 import logging
 from cryptography.exceptions import InvalidTag
-from core.database import get_db_connection
-from core.crypto import decrypt_private_key
 from core.config_loader import global_config
+from core.crypto import decrypt_private_key
+from core.database import get_db_connection
+from core.log_safety import log_safe
 
 logger = logging.getLogger("quadlet-manager.ssh")
 
@@ -201,7 +202,7 @@ class SSHConnectionPool:
         self.connections[server_id] = conn
         return conn
 
-    async def _run(self, conn, command: str, server_id: int) -> str:
+    async def _run(self, conn, command: str, server_id: int, stdin: str | None = None) -> str:
         """Run a command on the given connection.
 
         Uses create_process() so we get a handle to explicitly kill the remote
@@ -211,6 +212,8 @@ class SSHConnectionPool:
         """
         process = await conn.create_process(command)
         try:
+            if stdin is not None:
+                self._feed_stdin(process, stdin, server_id)
             stdout, stderr = await process.communicate()
             if process.exit_status and process.exit_status != 0:
                 raise asyncssh.ProcessError(
@@ -235,7 +238,22 @@ class SSHConnectionPool:
                 logger.debug(f"Failed to close remote process on server {server_id}: {cleanup_exc}")
             raise  # Let cancellation propagate normally so shutdown works
 
-    async def _reconnect_and_retry(self, server_id: int, command: str, reason: str) -> str:
+    @staticmethod
+    def _feed_stdin(process, stdin: str, server_id: int) -> None:
+        """Write ``stdin`` and EOF to the process.
+
+        Not through communicate(input): asyncssh skips the EOF for an empty
+        string, so ``tee`` would wait for more input until the timeout. A
+        process that already exited (sudo refused, tee failed) closes the
+        channel; communicate() then reports its real exit status and stderr.
+        """
+        try:
+            process.stdin.write(stdin)
+            process.stdin.write_eof()
+        except BrokenPipeError as exc:
+            logger.debug(f"Remote process on server {server_id} closed stdin early: {exc}")
+
+    async def _reconnect_and_retry(self, server_id: int, command: str, reason: str, stdin: str | None = None) -> str:
         """Drop the cached connection, reconnect, and retry the command once."""
         logger.warning(f"{reason} for server {server_id}. Reconnecting...")
         old_conn = self.connections.pop(server_id, None)
@@ -245,15 +263,22 @@ class SSHConnectionPool:
             except Exception as close_exc:
                 logger.debug(f"Failed to close stale connection for server {server_id}: {close_exc}")
         conn = await self.get_connection(server_id)
-        return await self._run(conn, command, server_id)
+        return await self._run(conn, command, server_id, stdin)
 
-    async def execute_command(self, server_id: int, command: str, use_sudo: bool = False, timeout: float = 30.0) -> str:
+    async def execute_command(
+        self, server_id: int, command: str, use_sudo: bool = False, timeout: float = 30.0,
+        *, stdin: str | None = None,
+    ) -> str:
         """Execute a command, prepending sudo if requested.
 
         :param server_id: The server ID.
         :param command: The command to execute on the remote host.
         :param use_sudo: When True, prepends 'sudo' to the command. Defaults to False.
         :param timeout: Maximum seconds to wait for the command to complete. Defaults to 30.0.
+        :param stdin: Text fed to the command's standard input, then EOF. Use it
+            for payloads that may hold secrets: argv is world-readable in
+            /proc on the remote host, and the command is logged on failure.
+            It is sent again if the connection drops and the command is retried.
         :return: The stdout of the command on success.
         """
         if use_sudo:
@@ -263,9 +288,9 @@ class SSHConnectionPool:
         try:
             async with asyncio.timeout(timeout):
                 try:
-                    return await self._run(conn, command, server_id)
+                    return await self._run(conn, command, server_id, stdin)
                 except asyncssh.ProcessError as exc:
-                    logger.exception(f"Command '{command}' failed on server {server_id}: {exc.stderr}")
+                    logger.exception(f"Command '{log_safe(command)}' failed on server {server_id}: {exc.stderr}")
                     raise SSHCommandError(
                         f"Command execution failed: {exc.stderr}",
                         exit_status=exc.exit_status, stderr=exc.stderr, stdout=exc.stdout
@@ -275,16 +300,16 @@ class SSHConnectionPool:
                     # refused to open a new session channel (e.g. stale connection,
                     # server channel limit reached).  Reconnect and retry once.
                     return await self._reconnect_and_retry(
-                        server_id, command, "Channel open failed"
+                        server_id, command, "Channel open failed", stdin
                     )
                 except (asyncssh.ConnectionLost, asyncssh.DisconnectError):
                     # Connection dropped, reconnect once and retry
                     return await self._reconnect_and_retry(
-                        server_id, command, "Connection lost"
+                        server_id, command, "Connection lost", stdin
                     )
         # The single deadline covers both the first attempt and the reconnect retry.
         except TimeoutError as exc:
-            logger.error(f"Command '{command}' timed out after {timeout}s on server {server_id}")
+            logger.error(f"Command '{log_safe(command)}' timed out after {timeout}s on server {server_id}")
             raise SSHTimeoutError(f"Command timed out after {timeout}s: {command}") from exc
 
     async def close_all(self):
