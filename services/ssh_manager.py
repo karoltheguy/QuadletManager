@@ -265,6 +265,23 @@ class SSHConnectionPool:
         conn = await self.get_connection(server_id)
         return await self._run(conn, command, server_id, stdin)
 
+    async def _run_with_reconnect(self, conn, command: str, server_id: int, stdin: str | None) -> str:
+        """Run the command, reconnecting and retrying once if the connection fails."""
+        try:
+            return await self._run(conn, command, server_id, stdin)
+        except asyncssh.ChannelOpenError:
+            # The SSH connection is alive at the TCP level but the server
+            # refused to open a new session channel (e.g. stale connection,
+            # server channel limit reached).  Reconnect and retry once.
+            return await self._reconnect_and_retry(
+                server_id, command, "Channel open failed", stdin
+            )
+        except (asyncssh.ConnectionLost, asyncssh.DisconnectError):
+            # Connection dropped, reconnect once and retry
+            return await self._reconnect_and_retry(
+                server_id, command, "Connection lost", stdin
+            )
+
     async def execute_command(
         self, server_id: int, command: str, use_sudo: bool = False, timeout: float = 30.0,
         *, stdin: str | None = None,
@@ -288,25 +305,14 @@ class SSHConnectionPool:
         try:
             async with asyncio.timeout(timeout):
                 try:
-                    return await self._run(conn, command, server_id, stdin)
+                    return await self._run_with_reconnect(conn, command, server_id, stdin)
                 except asyncssh.ProcessError as exc:
+                    # Covers the retry too: a non-zero exit there is the same failure (#596).
                     logger.exception(f"Command '{log_safe(command)}' failed on server {server_id}: {exc.stderr}")
                     raise SSHCommandError(
                         f"Command execution failed: {exc.stderr}",
                         exit_status=exc.exit_status, stderr=exc.stderr, stdout=exc.stdout
                     ) from exc
-                except asyncssh.ChannelOpenError:
-                    # The SSH connection is alive at the TCP level but the server
-                    # refused to open a new session channel (e.g. stale connection,
-                    # server channel limit reached).  Reconnect and retry once.
-                    return await self._reconnect_and_retry(
-                        server_id, command, "Channel open failed", stdin
-                    )
-                except (asyncssh.ConnectionLost, asyncssh.DisconnectError):
-                    # Connection dropped, reconnect once and retry
-                    return await self._reconnect_and_retry(
-                        server_id, command, "Connection lost", stdin
-                    )
         # The single deadline covers both the first attempt and the reconnect retry.
         except TimeoutError as exc:
             logger.error(f"Command '{log_safe(command)}' timed out after {timeout}s on server {server_id}")
