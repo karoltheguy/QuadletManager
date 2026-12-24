@@ -17,11 +17,12 @@ from main import app
 NONCE = "n0nce"
 
 # #602: Monaco runs framed, so the main document drops its data: font and
-# blob: worker allowances; the /embed/ policy keeps them.
+# blob: worker allowances; the /embed/ policy keeps them. #487: with xterm
+# framed too, its style-src takes the nonce instead of 'unsafe-inline'.
 DEFAULT_POLICY = (
     "default-src 'self'; "
     "script-src 'self' 'nonce-n0nce'; "
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "style-src 'self' 'nonce-n0nce' https://fonts.googleapis.com; "
     "font-src 'self' https://fonts.gstatic.com; "
     "img-src 'self' data:; "
     "connect-src 'self'; "
