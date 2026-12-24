@@ -810,21 +810,24 @@ def test_monitor_keeps_updating_after_a_container_disappears(page: Page):
     charts throws inside appendToChart (Chart.js `this.getDataset() is
     undefined`) when a previously-charted container is missing from the new
     frame, which aborts updateMonitoringView before the table is repainted.
+
+    The server id must not be a seeded one: the app polls those every 5 s, and
+    a real stats frame would replace the injected table.
     """
     open_monitor_pane(
         page,
         history=TWO_CONTAINER_HISTORY,
-        servers=[(1, "alpha")],
+        servers=[(101, "alpha")],
     )
 
-    select_injected_server(page, 1, option_count=2)
+    select_injected_server(page, 101, option_count=2)
 
     # Both containers are charted before the one that disappears is dropped.
-    inject_stats(page, 1, "alpha", [WEB_CONTAINER, DB_CONTAINER])
+    inject_stats(page, 101, "alpha", [WEB_CONTAINER, DB_CONTAINER])
     wait_for_chart_series(page, 2)
 
     # A later frame drops "web" entirely.
-    inject_stats(page, 1, "alpha", [DB_CONTAINER])
+    inject_stats(page, 101, "alpha", [DB_CONTAINER])
 
     assert_only_row(page, "db")
 
