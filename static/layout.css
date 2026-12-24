@@ -164,6 +164,20 @@ body {
     color: var(--text-primary);
 }
 
+/* App logo: one <img> per theme, picked by <html data-theme> so the theme
+   toggle swaps it with no JS (theme_boot.js always sets data-theme here).
+   The dark-theme logo is the default. */
+.nav-logo {
+    display: block;
+    width: 28px;
+    height: 28px;
+}
+
+.logo-for-light-bg { display: none; }
+
+:root[data-theme="light"] .logo-for-dark-bg { display: none; }
+:root[data-theme="light"] .logo-for-light-bg { display: block; }
+
 .nav-tabs {
     height: 100%;
     display: flex;

@@ -3,6 +3,7 @@
 <head>
     <title>QuadletManager Setup</title>
     <meta name="htmx-config" content='{"includeIndicatorStyles":false}'>
+    <link rel="icon" type="image/svg+xml" href="{{ asset_url('img/quadlet-manager-app-icon.svg') }}">
     <script src="{{ asset_url('theme_boot.js') }}"></script>
     <script src="{{ asset_url('vendor/htmx/htmx.min.js') }}"></script>
     <script src="{{ asset_url('vendor/chartjs/chart.umd.js') }}"></script>
@@ -24,7 +25,10 @@
 </head>
 <body>
     <nav class="top-nav" aria-label="Main">
-        <div class="nav-brand pl-4">QM</div>
+        <div class="nav-brand pl-4">
+            <img class="nav-logo logo-for-dark-bg" src="{{ asset_url('img/quadlet-manager-small-for-dark-bg.svg') }}" alt="QuadletManager" width="28" height="28">
+            <img class="nav-logo logo-for-light-bg" src="{{ asset_url('img/quadlet-manager-small-for-light-bg.svg') }}" alt="QuadletManager" width="28" height="28">
+        </div>
         <div class="nav-tabs">
             <button class="nav-item active" data-action="switch-tab" data-tab="overview">Overview</button>
             <button class="nav-item" data-action="switch-tab" data-tab="monitor">Monitor</button>
