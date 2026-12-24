@@ -63,7 +63,9 @@ MIN_COMPARED_ELEMENTS = 400
 # Podman host, empty in CI, and empty locally too whenever that connection is
 # slow or failing. The container itself is still measured, so its own styling
 # stays covered; only the walk into its children stops.
-OPAQUE_CLASSES = ["server-quadlet-tree"]
+# `.theme-swatch-strip` shows the colours of the user's saved themes, which
+# other tests edit while this one runs.
+OPAQUE_CLASSES = ["server-quadlet-tree", "theme-swatch-strip"]
 
 # Each captured line is the element's SIGNATURE (tag name plus class list)
 # followed by its property values. The signature exists because a child-index
@@ -96,6 +98,9 @@ def _capture(page: Page, theme: str, density: str):
     page.evaluate("localStorage.clear()")
     page.goto(BASE_URL + "/", wait_until="load")
     page.wait_for_timeout(1500)
+    # The baseline covers the app's own stylesheets. Every xdist worker shares
+    # one account, so a theme another test has saved would be rendered here too.
+    page.evaluate("document.getElementById('qm-theme-overrides').remove()")
     add_page_style(page, "*,*::before,*::after{transition:none!important;animation:none!important}")
     page.evaluate(f"document.documentElement.setAttribute('data-theme', {theme!r})")
     if density == "normal":
