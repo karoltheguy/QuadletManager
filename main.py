@@ -16,7 +16,7 @@ from api.routes import router as web_router
 from core.crypto import ensure_master_key
 from core.database import init_db
 from core.origin_check import OriginCheckMiddleware
-from core.security_headers import build_csp, generate_nonce
+from core.security_headers import build_csp, generate_nonce, is_embed_path
 from core.version import get_version
 from services.container_events import container_events_cleanup_loop
 from services.ssh_manager import pool
@@ -103,7 +103,7 @@ async def add_security_headers(request: Request, call_next):
     nonce = generate_nonce()
     request.state.csp_nonce = nonce
     response = await call_next(request)
-    response.headers["Content-Security-Policy"] = build_csp(nonce)
+    response.headers["Content-Security-Policy"] = build_csp(nonce, embed=is_embed_path(request.url.path))
     return response
 
 @app.exception_handler(AuthRedirect)
