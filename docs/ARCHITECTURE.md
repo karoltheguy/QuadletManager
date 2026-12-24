@@ -612,6 +612,32 @@ accepted.
 - **No CSRF tokens**: the `Origin` check covers every route and WebSocket in
   one place, without a token in each form, htmx call and `fetch`.
 
+### Login Throttling
+
+`POST /login` is throttled by [`core/login_throttle.py`](core/login_throttle.py)
+(#597), over a sliding window of `login_failure_window` seconds (default 900):
+
+- **Per client:** after `login_max_failures` attempts (default 10) the client
+  gets `429 Too Many Requests` with `Retry-After` until its oldest attempt
+  expires. A refused attempt records nothing, so retrying early never extends
+  the block.
+- **Per account:** never refused, only slowed. From half that many failures
+  on, each attempt on the account waits 1, 2, 4, 8, then at most 10 seconds,
+  so failing on purpose cannot lock anyone out.
+- **Counted up front:** each attempt is recorded before the password is
+  checked, so parallel requests cannot all slip under the limit. A success
+  forgives that account's attempts, but not the client's failures against
+  other accounts: logging in as `viewer` does not reset a guess at `admin`.
+- **No oracle:** unknown usernames take the same path, so neither the 429 nor
+  the delay reveals whether an account exists.
+- **State** is in memory (one uvicorn worker), keyed by client address and a
+  digest of the username, capped, and cleared on restart. A blocked client or
+  a slowed account is never evicted to make room.
+
+The client address is the one uvicorn resolves. Behind a reverse proxy it
+honours `X-Forwarded-For` only from `FORWARDED_ALLOW_IPS` (default
+`127.0.0.1,::1`); see docs/SETUP.MD.
+
 ### SSH Key Protection
 
 ```mermaid
@@ -1005,6 +1031,8 @@ poll_frequency: 10
 ssh_strict_host_keys: false  # true = refuse servers without a pinned host key (no TOFU)
 secure_cookies: false        # true = always mark the session cookie Secure
 allowed_origins: []          # extra browser origins, e.g. ["https://qm.example.com"]
+login_max_failures: 10       # failed logins per client in the window before 429; 0 = off
+login_failure_window: 900    # seconds; 0 = off
 ```
 
 Requests that already arrive over HTTPS get a `Secure` session cookie with no
@@ -1030,6 +1058,9 @@ from the proxied URL are refused with 403.
 | `QUADLET_DB_PATH` | Path to SQLite database file (default: `quadlets.db`) |
 | `QUADLET_SECURE_COOKIES` | Set to `1` to always mark the session cookie `Secure` (same as `secure_cookies` in the config file) |
 | `QUADLET_ALLOWED_ORIGINS` | Comma-separated browser origins allowed besides the app's own (same as `allowed_origins` in the config file) |
+| `QUADLET_LOGIN_MAX_FAILURES` | Failed logins per client in the window before 429; `0` turns throttling off (same as `login_max_failures`) |
+| `QUADLET_LOGIN_FAILURE_WINDOW` | Login throttling window in seconds (same as `login_failure_window`) |
+| `FORWARDED_ALLOW_IPS` | Read by uvicorn: proxies whose `X-Forwarded-For` is trusted for the client address (default `127.0.0.1,::1`) |
 | `LOG_LEVEL` | Logging level (DEBUG, INFO, WARNING, ERROR) |
 | `APP_VERSION` | App version string; baked into container images at build time (see below), falls back to `git describe --tags --dirty` + `+dev` for local runs, or `0.0.0+dev` when git is unavailable. An unparameterized local `docker build` gets `0.0.0+dev` from the `ARG` default in the Dockerfile |
 
@@ -1131,8 +1162,7 @@ The **local dev** path is separate and unchanged: with no `APP_VERSION` in the e
 ### Security Enhancements
 
 1. Upgrade password hashing to bcrypt/argon2
-2. Add rate limiting on authentication endpoints
-3. Support SSH key passphrase protection
+2. Support SSH key passphrase protection
 
 ---
 

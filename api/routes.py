@@ -19,6 +19,7 @@ import aiosqlite
 import core.database as db_module
 from core.database import get_db_connection
 from core import snippets
+from core.login_throttle import LoginThrottle
 from core.crypto import write_key_file, encrypt_private_key
 from core.host_keys import host_key_fingerprint, normalize_host_key
 from api.sockets import stream_logs_over_websocket, exec_terminal_over_websocket
@@ -513,6 +514,12 @@ async def login_page(request: Request):
     return templates.TemplateResponse(request, LOGIN_TEMPLATE, {"error": None})
 
 
+@router.get("/embed/editor", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
+async def embed_editor(request: Request, role: str = Depends(get_current_user_role)):
+    """Monaco on its own, for a same-origin iframe under the /embed/ policy (#600)."""
+    return templates.TemplateResponse(request, "embed_editor.html", {})
+
+
 # Verified against when the username does not exist, so an unknown account
 # costs the same Argon2 work as a wrong password and response time does not
 # reveal which usernames exist (#508). Hashed once at import, never per request.
@@ -526,14 +533,35 @@ def _password_matches(stored_hash: str, password: str) -> bool:
         return False
 
 
-@router.get("/embed/editor", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
-async def embed_editor(request: Request, role: str = Depends(get_current_user_role)):
-    """Monaco on its own, for a same-origin iframe under the /embed/ policy (#600)."""
-    return templates.TemplateResponse(request, "embed_editor.html", {})
+login_throttle = LoginThrottle()
+LOGIN_THROTTLED = "Too many failed login attempts. Try again later."
 
 
-@router.post(LOGIN_PATH, response_class=HTMLResponse)
+def _login_client(request) -> str:
+    """The client address uvicorn resolved, honouring only trusted proxies."""
+    return request.client.host if request.client else "unknown"
+
+
+@router.post(
+    LOGIN_PATH, response_class=HTMLResponse,
+    responses={429: {"description": "Too many failed login attempts from this client"}},
+)
 async def login_submit(request: Request, username: str = Form(...), password: str = Form(...)):
+    client = _login_client(request)
+    max_failures = global_config.login_max_failures
+    window = global_config.login_failure_window
+    throttled = max_failures > 0 and window > 0
+    if throttled:
+        # Counted before the password is checked, so parallel requests cannot
+        # all slip under the limit (#597).
+        decision = login_throttle.begin(client, username, max_failures, window)
+        if decision.retry_after:
+            return templates.TemplateResponse(request, LOGIN_TEMPLATE, {
+                "error": LOGIN_THROTTLED
+            }, status_code=429, headers={"Retry-After": str(decision.retry_after)})
+        if decision.delay:
+            await asyncio.sleep(decision.delay)
+
     async with get_db_connection() as db, db.execute(
         "SELECT id, password_hash, must_change_password, session_version FROM users WHERE username = ?",
         (username,)
@@ -548,6 +576,8 @@ async def login_submit(request: Request, username: str = Form(...), password: st
 
     # Credentials valid – set session cookie and redirect to dashboard
     # (or to the forced password-change page, if flagged)
+    if throttled:
+        login_throttle.succeed(client, username)
     user_id, _, must_change_password, session_version = row
     redirect_url = CHANGE_PASSWORD_PATH if must_change_password else "/"
     response = RedirectResponse(url=redirect_url, status_code=303)

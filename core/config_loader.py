@@ -17,6 +17,27 @@ def _parse_origin_list(value) -> list[str]:
     items = value.split(",") if isinstance(value, str) else (value or [])
     return [str(item).strip() for item in items if str(item).strip()]
 
+def _parse_count(value, default: int, name: str) -> int:
+    """A non-negative integer setting, or the default with a warning.
+
+    Booleans and floats are refused rather than coerced (YAML `true` is an
+    int in Python, `1.5` would truncate), and a bad value never raises: the
+    caller is in the middle of applying the whole config file.
+    """
+    if isinstance(value, bool) or value is None or isinstance(value, float):
+        parsed = None
+    elif isinstance(value, int):
+        parsed = value
+    else:
+        text = str(value).strip()
+        parsed = int(text) if text.isascii() and text.isdigit() else None
+    if parsed is None or parsed < 0:
+        if value not in (None, ""):
+            logger.warning(f"Ignoring {name}={value!r}: expected a whole number of 0 or more.")
+        return default
+    return parsed
+
+
 class AppConfig:
     def __init__(self):
         """Initialize AppConfig with default values."""
@@ -41,6 +62,12 @@ class AppConfig:
         # for a reverse proxy that rewrites Host, as nginx does by default.
         # The app's own origin, taken from Host, never needs listing.
         self.allowed_origins = _parse_origin_list(os.getenv("QUADLET_ALLOWED_ORIGINS", ""))
+        # Login throttling (#597): failures per client within the window
+        # before 429, and the window in seconds. 0 for either turns it off.
+        self.login_max_failures = _parse_count(
+            os.getenv("QUADLET_LOGIN_MAX_FAILURES"), 10, "QUADLET_LOGIN_MAX_FAILURES")
+        self.login_failure_window = _parse_count(
+            os.getenv("QUADLET_LOGIN_FAILURE_WINDOW"), 900, "QUADLET_LOGIN_FAILURE_WINDOW")
         self._load_from_yaml()
 
     def _apply_config_data(self, data):
@@ -59,6 +86,12 @@ class AppConfig:
             self.secure_cookies = _parse_flag(data["secure_cookies"])
         if "allowed_origins" in data:
             self.allowed_origins = _parse_origin_list(data["allowed_origins"])
+        if "login_max_failures" in data:
+            self.login_max_failures = _parse_count(
+                data["login_max_failures"], self.login_max_failures, "login_max_failures")
+        if "login_failure_window" in data:
+            self.login_failure_window = _parse_count(
+                data["login_failure_window"], self.login_failure_window, "login_failure_window")
 
     def _load_from_yaml(self):
         config_path = os.getenv("QUADLET_CONFIG_PATH", "config.yaml")
