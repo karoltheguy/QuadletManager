@@ -53,32 +53,31 @@ def test_asset_url_appends_mtime_for_any_static_file():
 
 
 @pytest.mark.unit
-def test_dashboard_versions_quadlet_lint_module(client):
-    """The rendered dashboard HTML must reference quadlet_lint.js with
-    a ?v=<mtime> query string matching the real file's mtime on disk."""
+def test_embed_editor_versions_quadlet_lint_module(client):
+    """The editor frame's import map must reference quadlet_lint.js with a
+    ?v=<mtime> query string matching the real file's mtime on disk (#602:
+    the dashboard no longer loads it)."""
     quadlet_lint_mtime = int(os.path.getmtime(QUADLET_LINT_JS_PATH))
 
-    response = client.get("/")
+    response = client.get("/embed/editor")
     assert response.status_code == 200
-    html = response.text
-
-    assert f"/static/quadlet_lint.js?v={quadlet_lint_mtime}" in html
+    assert f"/static/quadlet_lint.js?v={quadlet_lint_mtime}" in response.text
+    assert "quadlet_lint.js" not in client.get("/").text
 
 
 @pytest.mark.unit
-def test_dashboard_quadlet_lint_urls_are_identical(client):
-    """All references to quadlet_lint.js in the rendered dashboard HTML must use
-    identical URLs including the cache-busting query parameter.
+def test_embed_editor_quadlet_lint_urls_are_identical(client):
+    """All references to quadlet_lint.js in the editor frame must use identical
+    URLs including the cache-busting query parameter.
 
     Two different URLs make the browser load two separate module instances,
     which registers the Monaco providers twice.
     """
-    response = client.get("/")
+    response = client.get("/embed/editor")
     assert response.status_code == 200
-    html = response.text
 
-    matches = re.findall(r"(/static/quadlet_lint\.js\?[^\s\"'>]+)", html)
-    assert len(matches) >= 2, f"expected at least 2 versioned quadlet_lint.js URLs, found {len(matches)}"
+    matches = re.findall(r"(/static/quadlet_lint\.js\?[^\s\"'>]+)", response.text)
+    assert len(matches) >= 1, "expected a versioned quadlet_lint.js URL in the editor frame"
     assert len(set(matches)) == 1, f"expected all captured quadlet_lint.js URLs to be identical, got {matches}"
 
 

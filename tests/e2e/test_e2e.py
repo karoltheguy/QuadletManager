@@ -1,5 +1,6 @@
 import pytest
 from tests.app_url import BASE_URL
+from tests.e2e.editor_frame import editor_value, wait_for_editor
 
 try:
     from playwright.sync_api import Page, expect
@@ -101,9 +102,7 @@ def test_template_injection_into_editor(page: Page):
         " {target: '#editor-pane', swap: 'outerHTML'})"
     )
 
-    page.wait_for_function("() => window.editor != null", timeout=10_000)
-
-    content = page.evaluate("window.editor.getValue()")
+    content = editor_value(wait_for_editor(page))
     assert "[Container]" in content, (
         f"Expected '[Container]' boilerplate in editor content, got: {content!r}"
     )

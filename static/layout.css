@@ -75,6 +75,11 @@ body.is-resizing {
     cursor: col-resize;
 }
 
+/* A frame under the pointer would swallow the drag's mousemove events. */
+body.is-resizing iframe {
+    pointer-events: none;
+}
+
 /* View Control Classes */
 
 /* Overview — hide everything except the overview pane */

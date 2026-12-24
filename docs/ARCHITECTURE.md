@@ -175,14 +175,14 @@ Three invariants hold this together, and all three are non-obvious:
 
 Linting is debounced (~200 ms) on `onDidChangeContent`. Because the pane script re-executes on every HTMX swap, a pending lint can outlive the model it was queued against: teardown therefore calls the stored `detach()` to cancel any in-flight timer, and `runLint` re-checks `model.isDisposed()` before touching the model. Either guard alone prevents the `Model is disposed!` throw; both are kept as defense in depth.
 
-The module is loaded once from [`templates/dashboard.html`](templates/dashboard.html) as an ES module that parks its exports on `window` and sets a readiness flag **before** dispatching `quadlet-lint-ready`. The flag is the load-bearing part: module scripts are deferred, and that event fires exactly once for the page's lifetime, so a pane swap arriving later can only discover readiness by checking the flag — waiting on an event that already fired would hang forever, silently disabling diagnostics for that pane.
+*Since #601 and #602 the linter runs only in the editor frame, which imports it as `@qm/quadlet_lint` and registers the providers once per frame load; the window globals and readiness flag below are history.* The module was loaded once from [`templates/dashboard.html`](templates/dashboard.html) as an ES module that parked its exports on `window` and sets a readiness flag **before** dispatching `quadlet-lint-ready`. The flag is the load-bearing part: module scripts are deferred, and that event fires exactly once for the page's lifetime, so a pane swap arriving later can only discover readiness by checking the flag — waiting on an event that already fired would hang forever, silently disabling diagnostics for that pane.
 
 Issue #202 added the linter's **completion, hover and code-action providers** on top of the diagnostics, and their lifecycle is deliberately the *opposite* of everything above. Diagnostics attach per model and are torn down per pane swap; the providers register **globally against the `ini` language id** (via `registerQuadletLintProviders()`, also parked on `window`) and are registered **exactly once for the page's lifetime**, guarded by a `window._quadletProvidersRegistered` flag. Two consequences follow, both intentional. First, the registration call sits at the **top of the editor pane's `require()` callback, ahead of the per-pane liveness guards** — provider registration is global, not per-pane, so gating it behind those guards would let a fast first-pane swap skip it permanently (the `quadlet-lint-ready` listener is `{once:true}`, so there is no second chance on that path). Second, the returned disposables are **intentionally dropped, never disposed**: the dashboard is a single-page shell that never navigates away without a full unload, and it hosts exactly one Monaco editor on exactly one language, so keeping them would be dead code. Both the no-disposal and the `ini`-scope decisions rest on those two assumptions (single editor, single language, no client-side navigation); a code comment in [`static/quadlet_lint.js`](static/quadlet_lint.js) flags them so a future change breaking either doesn't silently regress.
 
 #### [`static/embed/editor_frame.js`](static/embed/editor_frame.js) — Monaco in a frame (#600)
 
-Monaco injects `<style>` elements with no nonce hook, so it is moving out of
-the main document into a same-origin iframe served at `GET /embed/editor`,
+Monaco injects `<style>` elements with no nonce hook, so it runs outside
+the main document, in a same-origin iframe served at `GET /embed/editor`,
 under the `/embed/` CSP (#599). The page loads Monaco, quadlet-lint (a
 one-entry import map: the frame sees no dashboard module) and the frame
 script, which owns the model, the linter and the theme. All three invariants
@@ -202,8 +202,37 @@ shaped `{qm: 'editor', v: 1, type, ...}`:
 
 The frame acts only on messages whose `origin` is its own and whose `source`
 is its parent window, and posts replies to its own origin only. Opened
-directly rather than framed, it does nothing. The dashboard still mounts
-Monaco itself until #601 switches it to the frame.
+directly rather than framed, it does nothing.
+
+#### [`static/modules/editor_bridge.js`](static/modules/editor_bridge.js) — the dashboard's side (#601)
+
+The dashboard never touches Monaco: `window.editor` and `window.monaco` are
+gone from the main document. `editor_bridge.js` is the frame's only owner. It
+imports nothing, so `theme.js`, `panel.js`, `inspector.js` and `main.js` can
+all import `layoutEditor()` or `setEditorTheme()` without a module cycle.
+
+- **One frame per pane.** Every `#editor-pane` swap brings a new
+  `#editor-container`, and `mountEditorPane()` mounts a new
+  `iframe.editor-frame` in it, so the frame reloads on each file opened;
+  Monaco's assets come from the browser cache. Keeping one frame alive across
+  swaps would need a different swap layout for every caller.
+- **Trust.** A message is accepted only from the current frame while it is
+  attached (`isConnected`, non-null `contentWindow`, since a detached frame's
+  `null` source would otherwise match any closed frame), on this origin, with
+  the protocol's `qm` and `v`. Posts go to `location.origin` only.
+- **Values.** `getEditorValue()` resolves with the frame's content once the
+  frame has answered `ready` and been sent `load`. It rejects at once with no
+  frame, after 5 s, or when the frame is replaced or detached: `saveQuadlet()`
+  then reports the error and never submits an empty file. `validateQuadlet()`
+  and `saveQuadlet()` hold on to the pane's `#save-form` and stop if it left
+  the document during an `await`, so a slow validation cannot write the old
+  file's results, markers or save into the next pane.
+- **Theme and layout.** `load` carries the theme (`editorThemeName()` in
+  `theme.js`, or a theme set while the frame was loading). After that,
+  `applyEditorTheme()` sends `setTheme`, and panel resizes send `layout`.
+- **Drags.** `body.is-resizing iframe { pointer-events: none; }` keeps a
+  drag over the editor with the parent document, whose `mousemove`
+  listeners do the resizing.
 
 ---
 
@@ -303,7 +332,7 @@ The dedicated Monitoring tab provides full-width container resource visualizatio
 | [`templates/partials/settings_themes.html`](templates/partials/settings_themes.html) | Custom theme configuration |
 | [`templates/partials/settings_keys.html`](templates/partials/settings_keys.html) | Global SSH key management |
 
-**Editor unsaved-changes guard** (issue #188): the editor pane tracks a dirty flag (`window._editorDirty`) via Monaco's `onDidChangeModelContent`, shown as a `●` indicator next to the editor title. A global `htmx:confirm` listener prompts before any swap targeting `#editor-pane` while dirty, and `_beforeunloadHandler` covers tab close/reload. The flag is cleared only by the `quadlet-saved` DOM event, which htmx synthesizes from the `HX-Trigger: quadlet-saved` response header that `/api/save` sets **exclusively on its success path** — this header is the load-bearing success signal, because `/api/save` returns HTTP 200 for both a real save and a validation failure (green vs red toast), so response status cannot distinguish them. Anyone changing the save route must preserve the header-on-success-only behavior or the dirty flag will clear on failed saves.
+**Editor unsaved-changes guard** (issue #188): the editor pane tracks a dirty flag (`isEditorDirty()` in `static/modules/editor.js`) set by the frame's `change` message, which it posts from Monaco's `onDidChangeModelContent` (#601), shown as a `●` indicator next to the editor title. A global `htmx:confirm` listener prompts before any swap targeting `#editor-pane` while dirty, and `_beforeunloadHandler` covers tab close/reload. The flag is cleared only by the `quadlet-saved` DOM event, which htmx synthesizes from the `HX-Trigger: quadlet-saved` response header that `/api/save` sets **exclusively on its success path** — this header is the load-bearing success signal, because `/api/save` returns HTTP 200 for both a real save and a validation failure (green vs red toast), so response status cannot distinguish them. Anyone changing the save route must preserve the header-on-success-only behavior or the dirty flag will clear on failed saves.
 
 **Monitor accessibility invariants** (issue #262): the Monitor pane signals health state without relying on colour, and two details are load-bearing. First, the `#monitor-health-status` live region (`role="status"`) sits **outside** `#monitor-stat-bar` in `dashboard.html`: the stat bar renders with `display:none` until a server is selected, and assistive tech never announces a live region inside a hidden subtree, so moving that span into the bar silently disables announcements. Second, `updateSummaryStrip` writes the region only when the unhealthy count differs from the module-level `lastAnnouncedUnhealthy` tracker. That guard reads like removable ceremony but is the entire design: the function runs on every SSE stats tick, so an unguarded write would make a screen reader recite the same figures continuously, which is worse than silence. Threshold styling follows the same principle -- `applyPercentSeverity` pairs every `cell-warn`/`cell-danger` colour with an `aria-hidden` glyph and a `visually-hidden` severity word, so no state is conveyed by colour alone.
 
@@ -647,9 +676,11 @@ Every response carries a `Content-Security-Policy` header built by
 request (#472). Scripts run only from `'self'` or with that nonce.
 
 - **Main document:** `frame-ancestors 'none'`. `style-src` still allows
-  `'unsafe-inline'`, `worker-src` allows `blob:` and `font-src` allows
-  `data:`, all for Monaco and xterm, which inject `<style>` elements with no
-  nonce hook. #485 and #486 move them out so #487 can drop these allowances.
+  `'unsafe-inline'` for xterm, which injects `<style>` elements with no nonce
+  hook; #486 moves it out so #487 can drop that allowance. Monaco already runs
+  in the `/embed/editor` frame (#485), so the main document loads neither
+  Monaco nor quadlet-lint, and its `worker-src` and `font-src` no longer allow
+  `blob:` or `data:` (#602).
 - **`/embed/` documents (#599):** paths starting with `/embed/` (trailing
   slash required) get their own policy for those framed editors. It may be
   framed by the app itself (`frame-ancestors 'self'`), submits no forms

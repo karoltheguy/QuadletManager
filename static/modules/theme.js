@@ -4,6 +4,7 @@
 
 import { state } from '@qm/state';
 import { onPrimaryFor, hexToRgba } from '@qm/color';
+import { setEditorTheme } from '@qm/editor_bridge';
 
 // ── Theme Toggle ─────────────────────────────────────────
 // No saved pref → follows OS via CSS @media (prefers-color-scheme).
@@ -178,20 +179,22 @@ export function applyChartTheme() {
     });
 }
 
-export function applyEditorTheme() {
-    if (!window.monaco || !window.editor) return;
+// The Monaco theme for the editor: the qm-editor-theme preference, or the
+// app's own theme when the preference is to follow it.
+export function editorThemeName() {
     let pref = 'follow';
     try {
         pref = localStorage.getItem('qm-editor-theme') || 'follow';
     } catch {
         pref = 'follow';
     }
-    if (pref === 'light') {
-        window.monaco.editor.setTheme('vs');
-    } else if (pref === 'dark') {
-        window.monaco.editor.setTheme('vs-dark');
-    } else {
-        const resolved = document.documentElement.dataset.theme;
-        window.monaco.editor.setTheme(resolved === 'light' ? 'vs' : 'vs-dark');
-    }
+    if (pref === 'light') return 'vs';
+    if (pref === 'dark') return 'vs-dark';
+    return document.documentElement.dataset.theme === 'light' ? 'vs' : 'vs-dark';
+}
+
+// The editor lives in the /embed/editor frame (#601); the bridge forwards
+// the theme, or holds it until the frame is ready.
+export function applyEditorTheme() {
+    setEditorTheme(editorThemeName());
 }

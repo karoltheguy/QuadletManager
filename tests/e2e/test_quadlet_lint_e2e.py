@@ -20,6 +20,7 @@ import os
 import pytest
 
 from tests.e2e.console_errors import app_console_errors
+from tests.e2e.editor_frame import wait_for_editor
 from tests.app_url import BASE_URL
 
 try:
@@ -101,12 +102,13 @@ def _swap_editor_pane(page, server_id, path, scope, name):
     )
 
 
-def _wait_for_editor(page):
-    page.wait_for_function("() => window.editor != null", timeout=10_000)
+def _wait_for_editor(page, file_name):
+    """The editor frame showing `file_name` (#601): Monaco runs in the frame."""
+    return wait_for_editor(page, file_name)
 
 
-def _get_markers(page, owner):
-    return page.evaluate(
+def _get_markers(frame, owner):
+    return frame.evaluate(
         "(owner) => monaco.editor.getModelMarkers({ owner }).map(m => "
         "({ code: (m.code && m.code.value) || m.code, message: m.message }))",
         owner,
@@ -141,14 +143,14 @@ def test_quadlet_lint_publishes_markers(page: Page):
         pytest.skip("Backend is not running locally on 8000 for E2E tests.")
 
     _swap_editor_pane(page, 1, "/etc/containers/systemd/web.container", "global", "web.container")
-    _wait_for_editor(page)
+    frame = _wait_for_editor(page, "web.container")
 
-    page.wait_for_function(
+    frame.wait_for_function(
         "() => monaco.editor.getModelMarkers({ owner: 'quadlet-lint' }).length > 0",
         timeout=10_000,
     )
 
-    markers = _get_markers(page, "quadlet-lint")
+    markers = _get_markers(frame, "quadlet-lint")
     assert markers, (
         "Expected quadlet-lint to publish at least one marker for 'Imag=nginx' "
         "(a typo of Image=) under owner 'quadlet-lint', got no markers."
@@ -179,14 +181,14 @@ def test_quadlet_lint_file_type_rule_fires(page: Page):
         pytest.skip("Backend is not running locally on 8000 for E2E tests.")
 
     _swap_editor_pane(page, 1, "/etc/containers/systemd/web.container", "global", "web.container")
-    _wait_for_editor(page)
+    frame = _wait_for_editor(page, "web.container")
 
-    page.wait_for_function(
+    frame.wait_for_function(
         "() => monaco.editor.getModelMarkers({ owner: 'quadlet-lint' }).length > 0",
         timeout=10_000,
     )
 
-    markers = _get_markers(page, "quadlet-lint")
+    markers = _get_markers(frame, "quadlet-lint")
     codes = _marker_codes(markers)
     assert "QL050" in codes, (
         "Expected a QL050 (SECTION_FILE_MISMATCH) marker for a [Volume] section "
@@ -215,16 +217,16 @@ def test_client_and_server_marker_owners_coexist(page: Page):
         pytest.skip("Backend is not running locally on 8000 for E2E tests.")
 
     _swap_editor_pane(page, 1, "/etc/containers/systemd/web.container", "global", "web.container")
-    _wait_for_editor(page)
+    frame = _wait_for_editor(page, "web.container")
 
-    page.wait_for_function(
+    frame.wait_for_function(
         "() => monaco.editor.getModelMarkers({ owner: 'quadlet-lint' }).length > 0",
         timeout=10_000,
     )
 
     # Mimic the server-validate path at static/main.js:2779.
-    page.evaluate(
-        "() => monaco.editor.setModelMarkers(window.editor.getModel(), 'quadlet', [{"
+    frame.evaluate(
+        "() => monaco.editor.setModelMarkers(monaco.editor.getModels()[0], 'quadlet', [{"
         "  severity: monaco.MarkerSeverity.Error,"
         "  message: 'server says nope',"
         "  startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 2"
@@ -232,20 +234,20 @@ def test_client_and_server_marker_owners_coexist(page: Page):
     )
 
     # Trigger a client re-lint by editing the model.
-    page.evaluate(
-        "() => window.editor.getModel().applyEdits([{"
+    frame.evaluate(
+        "() => monaco.editor.getModels()[0].applyEdits([{"
         "  range: new monaco.Range(2, 1, 2, 1),"
         "  text: '\\n'"
         "}])"
     )
 
-    page.wait_for_function(
+    frame.wait_for_function(
         "() => monaco.editor.getModelMarkers({ owner: 'quadlet-lint' }).length > 0",
         timeout=10_000,
     )
 
-    lint_markers = _get_markers(page, "quadlet-lint")
-    server_markers = _get_markers(page, "quadlet")
+    lint_markers = _get_markers(frame, "quadlet-lint")
+    server_markers = _get_markers(frame, "quadlet")
     assert lint_markers, "Expected 'quadlet-lint' markers to survive a client re-lint after server markers were set."
     assert server_markers, "Expected 'quadlet' (server-validate) markers to survive a client re-lint of the same model."
 
@@ -275,8 +277,8 @@ def test_repeated_unit_swaps_produce_no_console_errors(page: Page):
 
     for name, _ in (unit_a, unit_b, unit_a):
         _swap_editor_pane(page, 1, f"/etc/containers/systemd/{name}", "global", name)
-        _wait_for_editor(page)
-        page.wait_for_function(
+        frame = _wait_for_editor(page, name)
+        frame.wait_for_function(
             "() => monaco.editor.getModelMarkers({ owner: 'quadlet-lint' }).length >= 0",
             timeout=10_000,
         )
@@ -305,16 +307,16 @@ def test_lint_is_debounced(page: Page):
         pytest.skip("Backend is not running locally on 8000 for E2E tests.")
 
     _swap_editor_pane(page, 1, "/etc/containers/systemd/web.container", "global", "web.container")
-    _wait_for_editor(page)
+    frame = _wait_for_editor(page, "web.container")
 
-    page.wait_for_function(
+    frame.wait_for_function(
         "() => monaco.editor.getModelMarkers({ owner: 'quadlet-lint' }).length >= 0",
         timeout=10_000,
     )
 
     # Instrument the lint sink: wrap setModelMarkers with a counter that only
     # counts calls made under the 'quadlet-lint' owner, then reset it to 0.
-    page.evaluate(
+    frame.evaluate(
         "() => {"
         "  const orig = monaco.editor.setModelMarkers.bind(monaco.editor);"
         "  window.__origSetModelMarkers = orig;"
@@ -327,9 +329,9 @@ def test_lint_is_debounced(page: Page):
     )
 
     # Apply 5 rapid consecutive edits within a single debounce window.
-    page.evaluate(
+    frame.evaluate(
         "() => {"
-        "  const model = window.editor.getModel();"
+        "  const model = monaco.editor.getModels()[0];"
         "  for (let i = 0; i < 5; i++) {"
         "    model.setValue(`[Container]\\nImage=nginx${i}\\n`);"
         "  }"
@@ -339,7 +341,7 @@ def test_lint_is_debounced(page: Page):
     # Wait comfortably past the ~200ms debounce window.
     page.wait_for_timeout(600)
 
-    count = page.evaluate("() => window.__quadletLintCallCount")
+    count = frame.evaluate("() => window.__quadletLintCallCount")
     assert count == 1, (
         f"Expected exactly 1 quadlet-lint run after 5 rapid edits within one "
         f"debounce window, got {count}."
@@ -371,7 +373,7 @@ def test_swap_during_debounce_produces_no_page_error(page: Page):
         pytest.skip("Backend is not running locally on 8000 for E2E tests.")
 
     _swap_editor_pane(page, 1, "/etc/containers/systemd/web.container", "global", "web.container")
-    _wait_for_editor(page)
+    frame = _wait_for_editor(page, "web.container")
 
     # An edit marks the pane dirty, which triggers main.js's htmx:confirm
     # "discard unsaved changes?" native dialog before it allows a swap of
@@ -381,16 +383,16 @@ def test_swap_during_debounce_produces_no_page_error(page: Page):
 
     # Apply an edit to the model, then IMMEDIATELY (no wait -- inside the
     # ~200ms debounce window) trigger the swap to unit B.
-    page.evaluate(
-        "() => window.editor.getModel().applyEdits([{"
+    frame.evaluate(
+        "() => monaco.editor.getModels()[0].applyEdits([{"
         "  range: new monaco.Range(2, 1, 2, 1),"
         "  text: '\\n'"
         "}])"
     )
     _swap_editor_pane(page, 1, "/etc/containers/systemd/db.container", "global", "db.container")
 
-    _wait_for_editor(page)
-    page.wait_for_function(
+    frame = _wait_for_editor(page, "db.container")
+    frame.wait_for_function(
         "() => monaco.editor.getModelMarkers({ owner: 'quadlet-lint' }).length >= 0",
         timeout=10_000,
     )
