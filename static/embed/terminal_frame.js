@@ -45,7 +45,7 @@ function fitAndSend() {
     if (!term || root.clientWidth === 0 || root.clientHeight === 0) return;
     fitAddon.fit();
     const dims = fitAddon.proposeDimensions?.();
-    if (!dims || !ws || ws.readyState !== WebSocket.OPEN) return;
+    if (!dims || ws?.readyState !== WebSocket.OPEN) return;
     if (dims.cols === lastSentCols && dims.rows === lastSentRows) return;
     ws.send(JSON.stringify({ type: 'resize', cols: dims.cols, rows: dims.rows }));
     lastSentCols = dims.cols;

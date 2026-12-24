@@ -42,7 +42,8 @@ def test_connect_mounts_a_terminal_frame_that_owns_the_socket(page):
     frame = terminal_frame(page)
     wait_until(page, lambda: sockets.resizes("/ws/exec/1/myapp"), message="first resize")
     first = sockets.resizes("/ws/exec/1/myapp")[0]
-    assert first["cols"] > 2 and first["rows"] > 2, first
+    assert first["cols"] > 2, first
+    assert first["rows"] > 2, first
 
     frame.click("#terminal-root")
     page.keyboard.type("ls")

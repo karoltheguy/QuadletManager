@@ -233,7 +233,8 @@ def test_style_src_forbids_unsafe_inline(client):
     assert "'unsafe-inline'" not in style_src, f"style-src must not contain 'unsafe-inline', got {style_src}"
     nonce = [t for t in parsed["script-src"] if t.startswith("'nonce-")]
     assert style_src == ["'self'", *nonce, "https://fonts.googleapis.com"], style_src
-    assert "style-src-attr" not in parsed and "style-src-elem" not in parsed
+    assert "style-src-attr" not in parsed
+    assert "style-src-elem" not in parsed
 
 
 @pytest.mark.unit

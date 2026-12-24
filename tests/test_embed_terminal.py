@@ -47,7 +47,8 @@ def test_serves_xterm_under_the_embed_policy(client):
     response = client.get("/embed/terminal")
     assert response.status_code == 200
     policy = response.headers["Content-Security-Policy"]
-    assert "frame-ancestors 'self'" in policy and "style-src 'self' 'unsafe-inline'" in policy
+    assert "frame-ancestors 'self'" in policy
+    assert "style-src 'self' 'unsafe-inline'" in policy
     html = response.text
     for asset in ("vendor/xterm/xterm.js", "vendor/xterm/xterm-addon-fit.js",
                   "vendor/xterm/xterm.css", "embed_terminal.css", "embed/terminal_frame.js"):
@@ -67,7 +68,8 @@ def test_frame_accepts_only_its_parent_on_this_origin():
     handler = _function(source, "onMessage")
     assert "event.origin !== location.origin" in handler
     assert "event.source !== window.parent" in handler
-    assert "msg.qm !== PROTOCOL" in handler and "msg.v !== VERSION" in handler
+    assert "msg.qm !== PROTOCOL" in handler
+    assert "msg.v !== VERSION" in handler
     assert "location.origin)" in _function(source, "post")
     assert "'*'" not in source
 
@@ -86,7 +88,9 @@ def test_frame_socket_and_teardown():
     assert "ws.binaryType = 'arraybuffer'" in source
     assert "new ResizeObserver(scheduleFit)" in source
     teardown = _function(source, "teardown")
-    assert "observer.disconnect()" in teardown and "ws.close()" in teardown and "term.dispose()" in teardown
+    assert "observer.disconnect()" in teardown
+    assert "ws.close()" in teardown
+    assert "term.dispose()" in teardown
     assert "addEventListener('pagehide', teardown)" in source
 
 
@@ -109,9 +113,11 @@ def test_socket_url_stays_on_this_origin():
     url = _function(FRAME_JS.read_text(encoding="utf-8"), "socketUrl")
     assert "Number.parseInt(String(msg.serverId), 10)" in url
     assert "CONTAINER_NAME.exec(msg.containerName)" in url
-    assert "name[0]" in url and "if (name === null) throw" in url
+    assert "name[0]" in url
+    assert "if (name === null) throw" in url
     assert ", location.origin)" in url
-    assert "searchParams.set('scope'" in url and "searchParams.set('cmd'" in url
+    assert "searchParams.set('scope'" in url
+    assert "searchParams.set('cmd'" in url
     assert "msg.serverId +" not in url
 
 

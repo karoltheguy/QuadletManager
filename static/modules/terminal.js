@@ -15,7 +15,7 @@ const VERSION = 1;
 
 function post(session, type, fields) {
     session.frame.contentWindow.postMessage(
-        Object.assign({ qm: PROTOCOL, v: VERSION, type: type }, fields), location.origin);
+        { qm: PROTOCOL, v: VERSION, type: type, ...fields }, location.origin);
 }
 
 function isLive(session) {

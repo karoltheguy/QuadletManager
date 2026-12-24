@@ -89,7 +89,8 @@ def test_terminal_global_is_declared_only_in_the_frame():
     assert not re.search(r"\b(?:new Terminal|FitAddon|WebSocket)\b", content)
     frame = (REPO_ROOT / "static" / "embed" / "terminal_frame.js").read_text(encoding="utf-8")
     header = re.search(r"/\*\s*global\b([^*]*)\*/", frame)
-    assert header and {"Terminal", "FitAddon"} <= {g.strip() for g in header.group(1).split(",")}
+    assert header
+    assert {"Terminal", "FitAddon"} <= {g.strip() for g in header.group(1).split(",")}
 
 
 @pytest.mark.unit
@@ -123,7 +124,8 @@ def test_init_terminal_owns_event_listeners():
     # its one window listener takes the frames' messages.
     assert not re.search(r"addEventListener\(\s*['\"]resize['\"]", content)
     message_listener_match = re.search(r"addEventListener\(\s*['\"]message['\"]", content)
-    assert message_listener_match and message_listener_match.start() > init_match.start(), (
+    assert message_listener_match, "no 'message' listener in terminal.js"
+    assert message_listener_match.start() > init_match.start(), (
         "the 'message' listener must register inside initTerminal, not at module "
         "top level, so importing static/modules/terminal.js has no side effects"
     )
