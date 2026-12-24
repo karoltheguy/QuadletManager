@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>QuadletManager – Login</title>
     <meta name="description" content="Login to QuadletManager Dashboard to manage your Podman Quadlet containers.">
+    <link rel="icon" type="image/svg+xml" href="{{ asset_url('img/quadlet-manager-app-icon.svg') }}">
     <script src="{{ asset_url('auth_theme_boot.js') }}"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -148,22 +149,22 @@
             margin-bottom: 36px;
         }
 
-        .brand-icon {
-            width: 56px;
-            height: 56px;
+        .brand-logo {
+            width: 64px;
+            height: 64px;
             margin: 0 auto 16px;
-            background: var(--brand-primary);
-            border-radius: var(--radius-md);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: var(--shadow-raised-sm);
         }
 
-        .brand-icon svg {
-            width: 28px;
-            height: 28px;
-            color: #fff;
+        /* One logo per theme; the dark-theme one is the default. */
+        .brand-logo.logo-for-light-bg { display: none; }
+        .brand-logo.logo-for-dark-bg { display: block; }
+
+        :root[data-theme="light"] .logo-for-dark-bg { display: none; }
+        :root[data-theme="light"] .logo-for-light-bg { display: block; }
+
+        @media (prefers-color-scheme: light) {
+            :root:not([data-theme]) .logo-for-dark-bg { display: none; }
+            :root:not([data-theme]) .logo-for-light-bg { display: block; }
         }
 
         .brand h1 {
@@ -315,15 +316,8 @@
     <div class="login-wrapper">
         <div class="login-card">
             <div class="brand">
-                <div class="brand-icon">
-                    <!-- Quadlet / container icon -->
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="2" y="2" width="20" height="8" rx="2"/>
-                        <rect x="2" y="14" width="20" height="8" rx="2"/>
-                        <circle cx="6" cy="6" r="1" fill="currentColor" stroke="none"/>
-                        <circle cx="6" cy="18" r="1" fill="currentColor" stroke="none"/>
-                    </svg>
-                </div>
+                <img class="brand-logo logo-for-dark-bg" src="{{ asset_url('img/quadlet-manager-for-dark-bg.svg') }}" alt="" width="64" height="64">
+                <img class="brand-logo logo-for-light-bg" src="{{ asset_url('img/quadlet-manager-for-light-bg.svg') }}" alt="" width="64" height="64">
                 <h1>QuadletManager</h1>
                 <p>Podman Quadlet Dashboard</p>
             </div>
