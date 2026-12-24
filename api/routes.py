@@ -7,6 +7,7 @@ import asyncio
 import hashlib
 import html
 import os
+from pathlib import Path
 from argon2 import PasswordHasher, exceptions
 import json
 import re
@@ -15,9 +16,10 @@ import shlex
 import time
 
 import aiosqlite
+import core.database as db_module
 from core.database import get_db_connection
 from core import snippets
-from core.crypto import encrypt_private_key
+from core.crypto import write_key_file, encrypt_private_key
 from core.host_keys import host_key_fingerprint, normalize_host_key
 from api.sockets import stream_logs_over_websocket, exec_terminal_over_websocket
 from services.ssh_manager import pool, SSHCommandError
@@ -128,8 +130,8 @@ def asset_url(filename: str) -> str:
 def module_import_map() -> dict:
     """Import map for the app's ES modules, keyed @qm/<stem>.
 
-    Covers every module under static/modules/, plus static/quadlet_lint.js,
-    which sits outside that directory but is imported the same way.
+    Covers every module under static/modules/. quadlet_lint.js is not here:
+    only the editor frame imports it, through its own map (#602).
 
     Module-to-module imports bypass the asset_url busting that template script
     tags get, so without this a changed module could be served stale behind an
@@ -145,7 +147,6 @@ def module_import_map() -> dict:
             if entry.endswith(".js"):
                 stem = entry[:-3]
                 imports[f"@qm/{stem}"] = f"/static/modules/{entry}?v={_asset_version(os.path.join('modules', entry))}"
-    imports["@qm/quadlet_lint"] = asset_url("quadlet_lint.js")
     return {"imports": imports}
 
 
@@ -224,10 +225,12 @@ serializer = URLSafeTimedSerializer(SESSION_SECRET)
 async def ensure_session_secret() -> None:
     """Ensure a stable session secret is available before any cookies are issued.
 
-    If QUADLET_SESSION_SECRET is set, it is used directly (and nothing is persisted
-    to the database). Otherwise a dev secret is loaded from (or persisted to) the
-    `settings` table so signed session cookies survive application restarts. Call
-    this once at startup after init_db().
+    If QUADLET_SESSION_SECRET is set, it is used directly and nothing is
+    persisted. Otherwise a dev secret is loaded from (or persisted to) a
+    `session.key` file (mode 0600) next to the database, so signed session
+    cookies survive restarts. A legacy secret found in the `settings` table is
+    migrated to that file and removed from the table. Call this once at
+    startup after init_db().
     """
     global SESSION_SECRET, serializer
 
@@ -237,31 +240,30 @@ async def ensure_session_secret() -> None:
         serializer = URLSafeTimedSerializer(SESSION_SECRET)
         return
 
-    candidate = secrets.token_hex(32)
-    async with get_db_connection() as db:
-        insert_cursor = await db.execute(
-            "INSERT OR IGNORE INTO settings (key, value) VALUES ('session_secret', ?)",
-            (candidate,),
+    key_file = os.path.join(os.path.dirname(os.path.abspath(db_module.DATABASE_PATH)), "session.key")
+    if os.path.exists(key_file):
+        resolved = (await asyncio.to_thread(Path(key_file).read_text, encoding="utf-8")).strip()
+        logger.warning(
+            "QUADLET_SESSION_SECRET not set; loaded persisted dev session secret "
+            "from %s. Set QUADLET_SESSION_SECRET to a stable value for production.",
+            key_file,
         )
-        await db.commit()
-
-        async with db.execute(
-            "SELECT value FROM settings WHERE key = 'session_secret'"
-        ) as select_cursor:
-            row = await select_cursor.fetchone()
-        resolved = row[0] if row else candidate
-
-        if insert_cursor.rowcount == 0:
-            logger.warning(
-                "QUADLET_SESSION_SECRET not set; loaded persisted dev session secret "
-                "from database. Set QUADLET_SESSION_SECRET to a stable value for production."
-            )
-        else:
-            logger.warning(
-                "QUADLET_SESSION_SECRET not set; generated and persisted a dev session "
-                "secret to the database. This is NOT secure for production. Set "
-                "QUADLET_SESSION_SECRET to a stable value."
-            )
+    else:
+        async with get_db_connection() as db:
+            async with db.execute(
+                "SELECT value FROM settings WHERE key = 'session_secret'"
+            ) as cursor:
+                row = await cursor.fetchone()
+            resolved = row[0] if row else secrets.token_hex(32)
+            await asyncio.to_thread(write_key_file, key_file, resolved)
+            if row:
+                await db.execute("DELETE FROM settings WHERE key = 'session_secret'")
+                await db.commit()
+        logger.warning(
+            "QUADLET_SESSION_SECRET not set; persisted a dev session secret to %s. "
+            "This is NOT secure for production. Set QUADLET_SESSION_SECRET to a stable value.",
+            key_file,
+        )
 
     SESSION_SECRET = resolved
     serializer = URLSafeTimedSerializer(SESSION_SECRET)
@@ -511,11 +513,23 @@ async def login_page(request: Request):
     return templates.TemplateResponse(request, LOGIN_TEMPLATE, {"error": None})
 
 
+# Verified against when the username does not exist, so an unknown account
+# costs the same Argon2 work as a wrong password and response time does not
+# reveal which usernames exist (#508). Hashed once at import, never per request.
+_DUMMY_PASSWORD_HASH = PasswordHasher().hash(secrets.token_urlsafe(16))
+
+
 def _password_matches(stored_hash: str, password: str) -> bool:
     try:
         return PasswordHasher().verify(stored_hash, password)
     except (exceptions.VerifyMismatchError, exceptions.InvalidHashError):
         return False
+
+
+@router.get("/embed/editor", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
+async def embed_editor(request: Request, role: str = Depends(get_current_user_role)):
+    """Monaco on its own, for a same-origin iframe under the /embed/ policy (#600)."""
+    return templates.TemplateResponse(request, "embed_editor.html", {})
 
 
 @router.post(LOGIN_PATH, response_class=HTMLResponse)
@@ -526,7 +540,8 @@ async def login_submit(request: Request, username: str = Form(...), password: st
     ) as cursor:
         row = await cursor.fetchone()
 
-    if not row or not _password_matches(row[1], password):
+    matched = _password_matches(row[1] if row else _DUMMY_PASSWORD_HASH, password)
+    if not row or not matched:
         return templates.TemplateResponse(request, LOGIN_TEMPLATE, {
             "error": "Invalid username or password"
         }, status_code=401)
@@ -1201,6 +1216,13 @@ async def new_file_modal(request: Request, server_id: int | None = None, role: s
         "preselected_server_id": server_id,
     })
 
+# The types the tree scanner lists. A name starts alphanumeric like a systemd
+# unit, and carries no quote, space or bracket: it ends up in data attributes
+# and selectors in the browser (#509).
+CREATABLE_QUADLET_TYPES = frozenset({"container", "volume", "network", "pod"})
+_QUADLET_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.@-]*")
+
+
 @router.post("/api/create", response_class=HTMLResponse, responses=EDITOR_PATH_CONFINED_RESPONSES)
 async def create_new_quadlet(
     request: Request,
@@ -1212,7 +1234,14 @@ async def create_new_quadlet(
 ):
     if role != "editor":
         raise HTTPException(status_code=403, detail="Viewer role cannot create files.")
-        
+    if quadlet_type not in CREATABLE_QUADLET_TYPES:
+        raise HTTPException(status_code=400, detail="Unknown quadlet type.")
+    if not _QUADLET_NAME_RE.fullmatch(name):
+        raise HTTPException(
+            status_code=400,
+            detail="Name must start with a letter or digit and use only letters, digits, '_', '.', '@' or '-'.",
+        )
+
     async with get_db_connection() as db, db.execute("SELECT content FROM templates WHERE type = ? LIMIT 1", (quadlet_type,)) as cursor:
         row = await cursor.fetchone()
         content = row[0] if row else f"[{quadlet_type.capitalize()}]\n"
