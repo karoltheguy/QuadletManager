@@ -636,6 +636,32 @@ accepted.
 - **No CSRF tokens**: the `Origin` check covers every route and WebSocket in
   one place, without a token in each form, htmx call and `fetch`.
 
+### Login Throttling
+
+`POST /login` is throttled by [`core/login_throttle.py`](core/login_throttle.py)
+(#597), over a sliding window of `login_failure_window` seconds (default 900):
+
+- **Per client:** after `login_max_failures` attempts (default 10) the client
+  gets `429 Too Many Requests` with `Retry-After` until its oldest attempt
+  expires. A refused attempt records nothing, so retrying early never extends
+  the block.
+- **Per account:** never refused, only slowed. From half that many failures
+  on, each attempt on the account waits 1, 2, 4, 8, then at most 10 seconds,
+  so failing on purpose cannot lock anyone out.
+- **Counted up front:** each attempt is recorded before the password is
+  checked, so parallel requests cannot all slip under the limit. A success
+  forgives that account's attempts, but not the client's failures against
+  other accounts: logging in as `viewer` does not reset a guess at `admin`.
+- **No oracle:** unknown usernames take the same path, so neither the 429 nor
+  the delay reveals whether an account exists.
+- **State** is in memory (one uvicorn worker), keyed by client address and a
+  digest of the username, capped, and cleared on restart. A blocked client or
+  a slowed account is never evicted to make room.
+
+The client address is the one uvicorn resolves. Behind a reverse proxy it
+honours `X-Forwarded-For` only from `FORWARDED_ALLOW_IPS` (default
+`127.0.0.1,::1`); see docs/SETUP.MD.
+
 ### SSH Key Protection
 
 ```mermaid
@@ -655,6 +681,14 @@ Server host keys are verified on every connection using a trust-on-first-use
 model (like `ssh` itself), implemented in
 [`services/ssh_manager.py`](services/ssh_manager.py):
 
+- **Provisioned key (#510):** adding a server, or resetting its key, takes
+  an optional OpenSSH public key line (`core/host_keys.py` parses it and
+  refuses private keys and several keys). It goes straight into
+  `servers.host_key`, so even the first connection is verified. A bare
+  fingerprint is not accepted: it carries no key type, and asyncssh offers
+  RSA before ed25519, so a multi-key host would present another key.
+  Settings → Servers shows the pinned key as `<type> SHA256:<hash>`, to
+  compare with `ssh-keygen -lf` on the host.
 - **First connect (unpinned):** the presented host key is trusted, then
   pinned — persisted to `servers.host_key` as an OpenSSH-format public key.
   (If the key exchange exposes no host key, e.g. GSS, nothing is pinned and
@@ -667,11 +701,13 @@ model (like `ssh` itself), implemented in
   through the sync-poll health machinery like any other connect failure.
 - **Legitimate rekeys:** an admin-only action
   (`POST /api/settings/servers/{id}/repin-host-key`, button in
-  Settings → Servers) clears the pin and drops the pooled connection; the
-  next connect re-pins. There is no silent acceptance of a changed key.
+  Settings → Servers) pins the supplied key, or clears the pin when the field
+  is blank, and drops the pooled connection; a cleared pin is re-pinned on
+  the next connect. There is no silent acceptance of a changed key.
 - **Strict mode:** setting `ssh_strict_host_keys: true` in `config.yaml`
   refuses to connect to any server without a pinned key instead of trusting
-  first use — for deployments that provision host keys out of band
+  first use — for deployments that provision every host key, in the UI or
+  out of band
   (default: `false`).
 
 ### RBAC Enforcement
@@ -988,10 +1024,10 @@ flowchart TD
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/api/settings/servers` | List servers (HTML partial) |
-| POST | `/api/settings/servers` | Add server with encrypted SSH key |
+| POST | `/api/settings/servers` | Add server with encrypted SSH key and optional pinned host key |
 | PUT | `/api/settings/servers/{server_id}` | Update server scope or position |
 | DELETE | `/api/settings/servers/{server_id}` | Remove server and clean up SSH key |
-| POST | `/api/settings/servers/{server_id}/repin-host-key` | Clear pinned SSH host key; next connect re-pins (admin only) |
+| POST | `/api/settings/servers/{server_id}/repin-host-key` | Pin the supplied SSH host key, or clear the pin so the next connect re-pins (admin only) |
 | GET | `/api/settings/users` | List users (HTML partial) |
 | POST | `/api/settings/users` | Add new user |
 | PUT | `/api/settings/users/{user_id}` | Update user role |
@@ -1024,6 +1060,8 @@ poll_frequency: 10
 ssh_strict_host_keys: false  # true = refuse servers without a pinned host key (no TOFU)
 secure_cookies: false        # true = always mark the session cookie Secure
 allowed_origins: []          # extra browser origins, e.g. ["https://qm.example.com"]
+login_max_failures: 10       # failed logins per client in the window before 429; 0 = off
+login_failure_window: 900    # seconds; 0 = off
 ```
 
 Requests that already arrive over HTTPS get a `Secure` session cookie with no
@@ -1049,6 +1087,9 @@ from the proxied URL are refused with 403.
 | `QUADLET_DB_PATH` | Path to SQLite database file (default: `quadlets.db`) |
 | `QUADLET_SECURE_COOKIES` | Set to `1` to always mark the session cookie `Secure` (same as `secure_cookies` in the config file) |
 | `QUADLET_ALLOWED_ORIGINS` | Comma-separated browser origins allowed besides the app's own (same as `allowed_origins` in the config file) |
+| `QUADLET_LOGIN_MAX_FAILURES` | Failed logins per client in the window before 429; `0` turns throttling off (same as `login_max_failures`) |
+| `QUADLET_LOGIN_FAILURE_WINDOW` | Login throttling window in seconds (same as `login_failure_window`) |
+| `FORWARDED_ALLOW_IPS` | Read by uvicorn: proxies whose `X-Forwarded-For` is trusted for the client address (default `127.0.0.1,::1`) |
 | `LOG_LEVEL` | Logging level (DEBUG, INFO, WARNING, ERROR) |
 | `APP_VERSION` | App version string; baked into container images at build time (see below), falls back to `git describe --tags --dirty` + `+dev` for local runs, or `0.0.0+dev` when git is unavailable. An unparameterized local `docker build` gets `0.0.0+dev` from the `ARG` default in the Dockerfile |
 
@@ -1150,8 +1191,7 @@ The **local dev** path is separate and unchanged: with no `APP_VERSION` in the e
 ### Security Enhancements
 
 1. Upgrade password hashing to bcrypt/argon2
-2. Add rate limiting on authentication endpoints
-3. Support SSH key passphrase protection
+2. Support SSH key passphrase protection
 
 ---
 

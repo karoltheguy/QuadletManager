@@ -255,6 +255,12 @@
                   <option value="global">Global only (/etc/containers/systemd)</option>
                 </select>
               </div>
+              <div class="form-row">
+                <label class="form-label" for="add-server-host-key">Host Key (optional)</label>
+                <input type="text" name="host_key" id="add-server-host-key" class="form-control"
+                       autocomplete="off" spellcheck="false" placeholder="ssh-ed25519 AAAA...">
+                <p class="text-muted text-xs mt-2">Paste the host's public key line, read on the host itself, e.g. /etc/ssh/ssh_host_ed25519_key.pub. Left blank, the first connection trusts whatever key the server presents.</p>
+              </div>
               <button type="submit" class="btn btn-primary mt-2">Add Server</button>
             </form>
           </div>

@@ -108,3 +108,18 @@ Upon first startup, the database is seeded with two default users:
 - **Username:** `viewer` | **Password:** `viewer` (Role: Viewer)
 
 You will be prompted via HTTP Basic Authentication when loading the dashboard. Please change these passwords if deploying in production.
+
+### Behind a reverse proxy
+
+Failed logins are throttled per client address (see `login_max_failures` in
+docs/ARCHITECTURE.md). uvicorn takes that address from `X-Forwarded-For` only
+when the request comes from a trusted proxy, listed in `FORWARDED_ALLOW_IPS`
+(default `127.0.0.1,::1`):
+
+- A proxy on the same host, talking to the app over loopback, needs nothing.
+- A proxy on another address, such as another container or host: set
+  `FORWARDED_ALLOW_IPS` to that proxy's exact IP or CIDR. Otherwise every user
+  appears to come from the proxy, and one attacker's failures get everyone
+  refused.
+- Never set it to `*` when clients can reach the app directly: anyone could
+  then send their own `X-Forwarded-For` and dodge the per-client limit.
