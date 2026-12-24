@@ -195,15 +195,22 @@ def test_csp_restricts_objects_framing_and_base_uri(client):
 
 
 @pytest.mark.unit
-def test_font_src_allows_monaco_data_uri_font(client):
-    """Monaco's codicon icon font is a base64 data: URL inside its own CSS."""
+def test_main_document_drops_monaco_allowances(client):
+    """Monaco runs in the /embed/editor frame (#602): the dashboard's policy
+    allows neither its data: icon font nor its blob: workers."""
     response = client.get("/")
     assert response.status_code == 200, f"Expected status code 200, got {response.status_code}"
     parsed = parse_csp_header(response.headers.get("Content-Security-Policy", ""))
-    font_src = parsed.get("font-src")
-    assert font_src is not None, "Content-Security-Policy header must include a 'font-src' directive"
-    assert "data:" in font_src, (
-        f"font-src must allow data: URIs, got {font_src}. Monaco embeds its codicon "
-        "icon font as a base64 data URL in vendor/monaco/vs/vs/editor/editor.main.css; "
-        "blocking it renders the editor with missing glyphs."
-    )
+    assert parsed.get("font-src") == ["'self'", "https://fonts.gstatic.com"]
+    assert parsed.get("worker-src") == ["'self'"]
+
+
+@pytest.mark.unit
+def test_embed_editor_keeps_monaco_allowances(client):
+    """Monaco's codicon font is a base64 data: URL inside its own CSS, and it
+    may wrap its workers in blob: URLs; the frame's policy keeps both."""
+    response = client.get("/embed/editor")
+    assert response.status_code == 200
+    parsed = parse_csp_header(response.headers.get("Content-Security-Policy", ""))
+    assert "data:" in parsed.get("font-src", [])
+    assert "blob:" in parsed.get("worker-src", [])

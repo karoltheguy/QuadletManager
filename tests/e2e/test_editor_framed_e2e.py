@@ -57,6 +57,11 @@ def test_opening_a_file_mounts_the_framed_editor(page):
     assert page.locator("#editor-container iframe.editor-frame").count() == 1
     assert editor_value(frame) == CONTENT
     assert page.evaluate("() => [typeof window.editor, typeof window.monaco]") == ["undefined", "undefined"]
+    # #602: the main document does not load Monaco's AMD loader or quadlet-lint.
+    assert page.evaluate("() => [typeof window.require, typeof window.define]") == ["undefined", "undefined"]
+    assert page.evaluate(
+        "() => performance.getEntriesByType('resource').filter(e => /vendor\\/monaco|quadlet_lint/.test(e.name)).length"
+    ) == 0
     assert not app_console_errors(page._console_logs)
 
 

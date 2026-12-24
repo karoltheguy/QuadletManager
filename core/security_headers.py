@@ -18,10 +18,10 @@ _DEFAULT_DIRECTIVES = (
     ("default-src", "'self'"),
     ("script-src", "'self' 'nonce-{nonce}'"),
     ("style-src", "'self' 'unsafe-inline' https://fonts.googleapis.com"),
-    ("font-src", "'self' data: https://fonts.gstatic.com"),
+    ("font-src", "'self' https://fonts.gstatic.com"),
     ("img-src", "'self' data:"),
     ("connect-src", "'self'"),
-    ("worker-src", "'self' blob:"),
+    ("worker-src", "'self'"),
     ("object-src", "'none'"),
     ("base-uri", "'self'"),
     ("form-action", "'self'"),
@@ -52,13 +52,13 @@ def build_csp(nonce: str, *, embed: bool = False) -> str:
     """Return the full Content-Security-Policy header value for the given nonce.
 
     Non-obvious allowances:
-      - style-src keeps 'unsafe-inline' because Monaco and xterm still run in
-        the main document and inject <style> elements a nonce cannot cover.
-      - worker-src allows blob: because Monaco wraps its web workers in a blob
-        URL when its base URL is cross-origin.
-      - font-src allows data: because Monaco embeds its codicon icon font as a
-        base64 data URL in vendor/monaco/vs/vs/editor/editor.main.css. Without
-        it the editor renders with missing glyphs.
+      - style-src keeps 'unsafe-inline' because xterm still runs in the main
+        document and injects <style> elements a nonce cannot cover (#486).
+      - Only the /embed/ policy allows blob: workers (Monaco wraps its web
+        workers in a blob URL when its base URL is cross-origin) and data:
+        fonts (Monaco's codicon icon font is a base64 data URL in
+        vendor/monaco/vs/vs/editor/editor.main.css). Monaco runs in the
+        /embed/editor frame, so the main document needs neither (#602).
 
     With ``embed`` the policy is the one for /embed/ documents: the app may
     frame them, they submit no forms, and their style, font and worker

@@ -16,14 +16,16 @@ from main import app
 
 NONCE = "n0nce"
 
+# #602: Monaco runs framed, so the main document drops its data: font and
+# blob: worker allowances; the /embed/ policy keeps them.
 DEFAULT_POLICY = (
     "default-src 'self'; "
     "script-src 'self' 'nonce-n0nce'; "
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-    "font-src 'self' data: https://fonts.gstatic.com; "
+    "font-src 'self' https://fonts.gstatic.com; "
     "img-src 'self' data:; "
     "connect-src 'self'; "
-    "worker-src 'self' blob:; "
+    "worker-src 'self'; "
     "object-src 'none'; "
     "base-uri 'self'; "
     "form-action 'self'; "

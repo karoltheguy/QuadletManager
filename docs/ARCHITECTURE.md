@@ -175,7 +175,7 @@ Three invariants hold this together, and all three are non-obvious:
 
 Linting is debounced (~200 ms) on `onDidChangeContent`. Because the pane script re-executes on every HTMX swap, a pending lint can outlive the model it was queued against: teardown therefore calls the stored `detach()` to cancel any in-flight timer, and `runLint` re-checks `model.isDisposed()` before touching the model. Either guard alone prevents the `Model is disposed!` throw; both are kept as defense in depth.
 
-The module is loaded once from [`templates/dashboard.html`](templates/dashboard.html) as an ES module that parks its exports on `window` and sets a readiness flag **before** dispatching `quadlet-lint-ready`. The flag is the load-bearing part: module scripts are deferred, and that event fires exactly once for the page's lifetime, so a pane swap arriving later can only discover readiness by checking the flag — waiting on an event that already fired would hang forever, silently disabling diagnostics for that pane.
+*Since #601 and #602 the linter runs only in the editor frame, which imports it as `@qm/quadlet_lint` and registers the providers once per frame load; the window globals and readiness flag below are history.* The module was loaded once from [`templates/dashboard.html`](templates/dashboard.html) as an ES module that parked its exports on `window` and sets a readiness flag **before** dispatching `quadlet-lint-ready`. The flag is the load-bearing part: module scripts are deferred, and that event fires exactly once for the page's lifetime, so a pane swap arriving later can only discover readiness by checking the flag — waiting on an event that already fired would hang forever, silently disabling diagnostics for that pane.
 
 Issue #202 added the linter's **completion, hover and code-action providers** on top of the diagnostics, and their lifecycle is deliberately the *opposite* of everything above. Diagnostics attach per model and are torn down per pane swap; the providers register **globally against the `ini` language id** (via `registerQuadletLintProviders()`, also parked on `window`) and are registered **exactly once for the page's lifetime**, guarded by a `window._quadletProvidersRegistered` flag. Two consequences follow, both intentional. First, the registration call sits at the **top of the editor pane's `require()` callback, ahead of the per-pane liveness guards** — provider registration is global, not per-pane, so gating it behind those guards would let a fast first-pane swap skip it permanently (the `quadlet-lint-ready` listener is `{once:true}`, so there is no second chance on that path). Second, the returned disposables are **intentionally dropped, never disposed**: the dashboard is a single-page shell that never navigates away without a full unload, and it hosts exactly one Monaco editor on exactly one language, so keeping them would be dead code. Both the no-disposal and the `ini`-scope decisions rest on those two assumptions (single editor, single language, no client-side navigation); a code comment in [`static/quadlet_lint.js`](static/quadlet_lint.js) flags them so a future change breaking either doesn't silently regress.
 
@@ -676,9 +676,11 @@ Every response carries a `Content-Security-Policy` header built by
 request (#472). Scripts run only from `'self'` or with that nonce.
 
 - **Main document:** `frame-ancestors 'none'`. `style-src` still allows
-  `'unsafe-inline'`, `worker-src` allows `blob:` and `font-src` allows
-  `data:`, all for Monaco and xterm, which inject `<style>` elements with no
-  nonce hook. #485 and #486 move them out so #487 can drop these allowances.
+  `'unsafe-inline'` for xterm, which injects `<style>` elements with no nonce
+  hook; #486 moves it out so #487 can drop that allowance. Monaco already runs
+  in the `/embed/editor` frame (#485), so the main document loads neither
+  Monaco nor quadlet-lint, and its `worker-src` and `font-src` no longer allow
+  `blob:` or `data:` (#602).
 - **`/embed/` documents (#599):** paths starting with `/embed/` (trailing
   slash required) get their own policy for those framed editors. It may be
   framed by the app itself (`frame-ancestors 'self'`), submits no forms
