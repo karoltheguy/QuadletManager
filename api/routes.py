@@ -19,7 +19,6 @@ import aiosqlite
 import core.database as db_module
 from core.database import get_db_connection
 from core import snippets
-from core.crypto import encrypt_private_key
 from core.login_throttle import LoginThrottle
 from core.crypto import write_key_file, encrypt_private_key
 from api.sockets import stream_logs_over_websocket, exec_terminal_over_websocket

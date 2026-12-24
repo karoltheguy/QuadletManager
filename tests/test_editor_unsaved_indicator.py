@@ -15,6 +15,7 @@ Covers:
   #unsaved-indicator element. #468 moved the tracking out of the template.
 """
 import os
+import pathlib
 import re
 
 import pytest
@@ -163,9 +164,13 @@ class TestEditorPaneTemplate:
     def test_monaco_init_tracks_dirty_state(self):
         # The dirty tracking moved into mountEditorPane() in #468; the template
         # keeps only the indicator element the handler unhides.
-        js = _js()
-        assert "onDidChangeModelContent" in js
-        assert "editorDirty = true" in js
+        # #601: the frame reports edits as `change`; editor.js marks the pane.
+        static = pathlib.Path(__file__).parent.parent / "static"
+        frame = (static / "embed" / "editor_frame.js").read_text(encoding="utf-8")
+        editor = (static / "modules" / "editor.js").read_text(encoding="utf-8")
+        assert "onDidChangeModelContent(function () { post('change', {}); })" in frame
+        assert "onChange: markDirty" in editor
+        assert "editorDirty = true" in editor
 
     @pytest.mark.unit
     def test_unsaved_indicator_element_present(self):

@@ -1,9 +1,16 @@
-/* global monaco, require */
 /**
- * Monaco editor configuration, validation, and save handling.
+ * The editor pane: mounting, unsaved-change tracking, validation and save.
+ *
+ * Monaco itself runs in the /embed/editor frame (#601); this module reaches it
+ * only through @qm/editor_bridge, so the dashboard never touches Monaco.
  */
-import { applyEditorTheme } from '@qm/theme';
-import { attachQuadletLint, registerQuadletLintProviders } from '@qm/quadlet_lint';
+import { editorThemeName } from '@qm/theme';
+import {
+    getEditorValue,
+    initEditorBridge,
+    mountEditorFrame,
+    setEditorMarkers,
+} from '@qm/editor_bridge';
 
 // Tracks unsaved edits. main.js's beforeunload handler reads it through
 // isEditorDirty(); it was `window._editorDirty` before #468.
@@ -13,10 +20,36 @@ export function isEditorDirty() {
     return editorDirty;
 }
 
+function markDirty() {
+    editorDirty = true;
+    const indicator = document.getElementById('unsaved-indicator');
+    if (indicator) indicator.removeAttribute('hidden');
+}
+
+// Report a problem in the pane's results area, if the pane is still there.
+function showResultError(form, message) {
+    if (!form.isConnected) return;
+    const resultsEl = document.getElementById('validation-results');
+    if (!resultsEl) return;
+    resultsEl.innerHTML = '';
+    resultsEl.removeAttribute('hidden');
+    const line = document.createElement('div');
+    line.className = 'validation-issue validation-issue-error';
+    line.textContent = message;
+    resultsEl.appendChild(line);
+}
+
+// A pane swapped away mid-request must not receive the old file's results.
+class PaneGoneError extends Error {}
+
+function ensurePane(form) {
+    if (!form.isConnected) throw new PaneGoneError('The editor pane was replaced.');
+}
+
 
 // Report a failed validation request in the results pane and throw. Split out
 // of validateQuadlet so that function stays under the cognitive-complexity limit.
-async function throwValidationRequestError(response) {
+async function throwValidationRequestError(form, response) {
     let message = 'Validation request failed with status ' + response.status;
     // A non-JSON body is expected on some error paths, so fall back to the
     // status message rather than letting the parse rejection escape.
@@ -24,42 +57,14 @@ async function throwValidationRequestError(response) {
     if (errorBody && typeof errorBody.error === 'string' && errorBody.error) {
         message = errorBody.error;
     }
-    const resultsEl = document.getElementById('validation-results');
-    if (resultsEl) {
-        resultsEl.innerHTML = '';
-        resultsEl.removeAttribute('hidden');
-        const line = document.createElement('div');
-        line.className = 'validation-issue validation-issue-error';
-        line.textContent = message;
-        resultsEl.appendChild(line);
-    }
+    ensurePane(form);
+    showResultError(form, message);
     throw new Error(message);
 }
 
-// ── Editor Validation / Save ────────────────────────────────
-export async function validateQuadlet() {
-    const form = document.getElementById('save-form');
-    const serverId = form.querySelector('[name="server_id"]').value;
-    const filePath = form.querySelector('[name="file_path"]').value;
-    const scope = form.querySelector('[name="scope"]').value;
-    const content = window.editor.getValue();
-
-    const body = new FormData();
-    body.append('file_path', filePath);
-    body.append('scope', scope);
-    body.append('content', content);
-
-    const response = await fetch('/api/validate/' + encodeURIComponent(serverId), {
-        method: 'POST',
-        body: body
-    });
-    if (!response.ok) {
-        await throwValidationRequestError(response);
-    }
-    const verdict = await response.json();
-    const issues = verdict.issues || [];
+// Line markers for the issues that name a key, as the frame's protocol takes them.
+function issueMarkers(issues, content) {
     const lines = content.split('\n');
-
     const markers = [];
     issues.forEach(function(issue) {
         if (!issue.key) return;
@@ -68,7 +73,7 @@ export async function validateQuadlet() {
             const rest = trimmed.slice(issue.key.length).replace(/^\s+/, '');
             if (trimmed.indexOf(issue.key) === 0 && rest.charAt(0) === '=') {
                 markers.push({
-                    severity: issue.level === 'error' ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning,
+                    severity: issue.level === 'error' ? 'error' : 'warning',
                     message: issue.message,
                     startLineNumber: i + 1,
                     startColumn: 1,
@@ -79,7 +84,35 @@ export async function validateQuadlet() {
             }
         }
     });
-    monaco.editor.setModelMarkers(window.editor.getModel(), 'quadlet', markers);
+    return markers;
+}
+
+// ── Editor Validation / Save ────────────────────────────────
+export async function validateQuadlet() {
+    const form = document.getElementById('save-form');
+    const serverId = form.querySelector('[name="server_id"]').value;
+    const filePath = form.querySelector('[name="file_path"]').value;
+    const scope = form.querySelector('[name="scope"]').value;
+    const content = await getEditorValue();
+    ensurePane(form);
+
+    const body = new FormData();
+    body.append('file_path', filePath);
+    body.append('scope', scope);
+    body.append('content', content);
+
+    const response = await fetch('/api/validate/' + encodeURIComponent(serverId), {
+        method: 'POST',
+        body: body
+    });
+    ensurePane(form);
+    if (!response.ok) {
+        await throwValidationRequestError(form, response);
+    }
+    const verdict = await response.json();
+    ensurePane(form);
+    const issues = verdict.issues || [];
+    setEditorMarkers(issueMarkers(issues, content));
 
     const resultsEl = document.getElementById('validation-results');
     if (resultsEl) {
@@ -107,90 +140,46 @@ export async function validateQuadlet() {
 }
 
 export async function saveQuadlet() {
+    const form = document.getElementById('save-form');
+    if (!form) return;
     try {
         const verdict = await validateQuadlet();
         if (!verdict.valid && !confirm('Validation found errors. Save anyway?')) {
             return;
         }
-    } catch {
-        // validation unavailable — do not block saving
+    } catch (error) {
+        // A swapped-away pane is not saved; otherwise validation being
+        // unavailable does not block saving.
+        if (error instanceof PaneGoneError) return;
     }
+    if (!form.isConnected) return;
 
-    document.getElementById('hidden-content').value = window.editor.getValue();
-    document.getElementById('save-form').dispatchEvent(new Event('submit', {cancelable: true, bubbles: true}));
+    let content;
+    try {
+        content = await getEditorValue();
+    } catch (error) {
+        // Never submit without the editor's content: that would save an empty file.
+        showResultError(form, 'Not saved: ' + error.message);
+        return;
+    }
+    if (!form.isConnected) return;
+    form.querySelector('#hidden-content').value = content;
+    form.dispatchEvent(new Event('submit', {cancelable: true, bubbles: true}));
 }
 
 export function mountEditorPane(targetContainer) {
-    // Cancel any pending debounced lint from the previous pane before it can fire
-    // against a model we are about to dispose.
-    if (window._quadletLintDetach) {
-        window._quadletLintDetach();
-        window._quadletLintDetach = null;
-    }
-
-    // Dispose any previously-running Monaco instance before requesting a new one.
-    if (window.editor) {
-        const prevModel = window.editor.getModel();
-        window.editor.dispose();
-        if (prevModel) prevModel.dispose();
-        window.editor = null;
-    }
-
-    // The caller hands us the container that was in the document when the swap
-    // landed, and the file name and content are read off it *synchronously*
-    // here, before require fires. Monaco's callback can be delayed past a later
-    // swap, and re-reading at that point would write the new pane's file into
-    // this editor.
-    const fileName = targetContainer ? targetContainer.dataset.fileName : '';
-    const fileContent = targetContainer ? targetContainer.dataset.fileContent : '';
-    require(['vs/editor/editor.main'], function() {
-        if (!window._quadletProvidersRegistered) {
-            registerQuadletLintProviders(monaco, 'ini');
-            window._quadletProvidersRegistered = true;
-        }
-
-        // Guard: if this container is no longer in the document (i.e. another
-        // click happened and HTMX already replaced this pane), skip init.
-        if (!document.body.contains(targetContainer)) return;
-
-        const uri = monaco.Uri.file(fileName);
-        const old = monaco.editor.getModel(uri);
-        if (old) old.dispose();
-        const model = monaco.editor.createModel(fileContent, 'ini', uri);
-
-        window.editor = monaco.editor.create(targetContainer, {
-            model: model,
-            theme: document.documentElement.dataset.theme === 'light' ? 'vs' : 'vs-dark',
-            automaticLayout: true
-        });
-        applyEditorTheme();
-        editorDirty = false;
-        window.editor.onDidChangeModelContent(function() {
-            editorDirty = true;
-            const indicator = document.getElementById('unsaved-indicator');
-            if (indicator) indicator.removeAttribute('hidden');
-        });
-
-        function startQuadletLint() {
-            if (!document.body.contains(targetContainer)) return;
-            if (window.editor && window.editor.getModel() !== model) return;
-            window._quadletLintDetach = attachQuadletLint(monaco, model);
-        }
-
-        startQuadletLint();
+    // The file name and content are read off the container synchronously,
+    // before any frame loads, so a later swap cannot hand this frame its file.
+    editorDirty = false;
+    mountEditorFrame(targetContainer, {
+        fileName: targetContainer.dataset.fileName || '',
+        content: targetContainer.dataset.fileContent || '',
     });
 }
 
 export function initEditor() {
-    // ── Monaco Editor Configuration ──────────────────────────
-    require.config({ paths: { 'vs': '/static/vendor/monaco/vs' }});
-
-    // Ensure Monaco layout handles window sizing
-    window.addEventListener('resize', function() {
-        if (window.editor) {
-            window.editor.layout();
-        }
-    });
+    // The frame lays itself out (automaticLayout), so no resize listener here.
+    initEditorBridge({ getTheme: editorThemeName, onChange: markDirty });
 
     // Guard htmx swaps of the editor pane when there are unsaved changes.
     document.body.addEventListener('htmx:confirm', function(evt) {

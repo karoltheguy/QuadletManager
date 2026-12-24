@@ -3,6 +3,7 @@
  */
 
 import { _terminalTabs, _logTabs, state } from '@qm/state';
+import { layoutEditor } from '@qm/editor_bridge';
 
 // ── Bottom Panel Management ───────────────────────────────
 export function openBottomPanel(tab) {
@@ -82,7 +83,7 @@ export function toggleBottomPanelMaximize(force) {
     }
     fitActiveTerminal();
     // Monaco measured 0x0 while hidden; give it the space back.
-    if (!maximized && window.editor) window.editor.layout();
+    if (!maximized) layoutEditor();
 }
 
 export function switchBottomTab(pane) {
@@ -185,7 +186,7 @@ export function initResizableHandles() {
                 localStorage.setItem(storageKey, finalPx);
 
                 // Re-layout Monaco if open
-                if (window.editor) window.editor.layout();
+                layoutEditor();
             }
 
             document.addEventListener('mousemove', onMove);
@@ -243,7 +244,7 @@ export function initResizableHandles() {
                 const finalPx = getComputedStyle(document.documentElement)
                     .getPropertyValue('--inspector-width').trim();
                 localStorage.setItem('qm-inspector-width', finalPx);
-                if (window.editor) window.editor.layout();
+                layoutEditor();
             }
 
             document.addEventListener('mousemove', onMove);

@@ -44,7 +44,7 @@ def encrypt_private_key(private_key: str) -> bytes:
     # Prepend the nonce to the ciphertext for storage
     return nonce + ciphertext
 
-def _write_key_file(path: str, key: str) -> None:
+def write_key_file(path: str, key: str) -> None:
     """Write `key` to a new file at `path` with 0600 permissions.
 
     The file must not already exist (created with O_EXCL). If `os.fdopen`
@@ -103,7 +103,7 @@ async def ensure_master_key() -> None:
 
         if row:
             key = row[0]
-            _write_key_file(key_file, key)
+            write_key_file(key_file, key)
             await db.execute("DELETE FROM settings WHERE key = 'dev_master_key'")
             await db.commit()
             os.environ["QUADLET_MASTER_KEY"] = key
@@ -114,7 +114,7 @@ async def ensure_master_key() -> None:
             )
         else:
             new_key = AESGCM.generate_key(bit_length=256).hex()
-            _write_key_file(key_file, new_key)
+            write_key_file(key_file, new_key)
             os.environ["QUADLET_MASTER_KEY"] = new_key
             logger.warning(
                 "QUADLET_MASTER_KEY not set; generated a dev key and persisted it to %s. "

@@ -340,8 +340,21 @@ _MIGRATIONS = [
 ]
 
 
+def _restrict_db_files(path: str) -> None:
+    """Make the database file and its -wal/-shm siblings owner-only (0600).
+
+    The file is created 0600 before SQLite opens it, so it is never readable
+    by others; SQLite gives new -wal/-shm files the main file's mode.
+    """
+    os.close(os.open(path, os.O_WRONLY | os.O_CREAT, 0o600))
+    for candidate in (path, path + "-wal", path + "-shm"):
+        if os.path.exists(candidate):
+            os.chmod(candidate, 0o600)
+
+
 async def init_db():
     logger.info("Initializing SQLite Database Schema...")
+    _restrict_db_files(DATABASE_PATH)
     async with aiosqlite.connect(DATABASE_PATH) as db:
         # WAL is persisted in the database file itself, so this only needs
         # setting once here (not per-connection in get_db_connection()).

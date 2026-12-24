@@ -38,8 +38,19 @@ def _editor_js():
         return f.read()
 
 
+FRAME_JS_PATH = os.path.join(BASE_DIR, "static", "embed", "editor_frame.js")
+THEME_JS_PATH = os.path.join(BASE_DIR, "static", "modules", "theme.js")
+
+
+def _read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
 def _main_js():
-    return read_static_js()
+    """The dashboard's JS, without the editor frame's (#601), so a Monaco call
+    in the frame cannot satisfy an assertion about the dashboard."""
+    return read_static_js().replace(_read(FRAME_JS_PATH), "")
 
 
 @pytest.mark.unit
@@ -53,13 +64,12 @@ def test_editor_pane_does_not_hardcode_vs_dark():
 
 
 @pytest.mark.unit
-def test_editor_pane_calls_apply_editor_theme():
-    html = _editor_js()
-    assert "applyEditorTheme" in html, (
-        "Expected mountEditorPane() to call applyEditorTheme() after creating the "
-        "editor, so the editor's Monaco theme matches the app's current light/dark "
-        "theme immediately on creation."
-    )
+def test_editor_pane_hands_the_frame_its_theme():
+    """The frame gets the current theme with its file (#601): editor.js gives
+    the bridge editorThemeName, which load sends."""
+    assert "getTheme: editorThemeName" in _editor_js()
+    bridge = _read(os.path.join(BASE_DIR, "static", "modules", "editor_bridge.js"))
+    assert "getTheme()" in bridge and "theme:" in bridge
 
 
 @pytest.mark.unit
@@ -73,14 +83,16 @@ def test_main_js_defines_apply_editor_theme():
 
 
 @pytest.mark.unit
-def test_main_js_calls_monaco_set_theme():
-    js = _main_js()
-    assert "monaco.editor.setTheme" in js, (
-        "Expected static/main.js to call monaco.editor.setTheme(...) somewhere -- "
-        "this is the Monaco API used to actually change the editor's rendered theme "
-        "at runtime. Without this call, no code path can ever change the editor's "
-        "theme after creation."
-    )
+def test_apply_editor_theme_sends_the_theme_to_the_frame():
+    """applyEditorTheme forwards over the bridge; only the frame calls Monaco."""
+    theme = _read(THEME_JS_PATH)
+    body = re.search(r"export function applyEditorTheme\(\) \{(.*?)\n\}", theme, re.DOTALL)
+    assert body and "setEditorTheme(editorThemeName())" in body.group(1)
+    dashboard = "".join(_read(os.path.join(BASE_DIR, "static", *parts)) for parts in (
+        ("main.js",), ("modules", "editor.js"), ("modules", "editor_bridge.js"),
+        ("modules", "theme.js"), ("modules", "panel.js"), ("modules", "inspector.js")))
+    assert not re.search(r"\bmonaco\.|window\.monaco|window\.editor\b", dashboard)
+    assert "monaco.editor.setTheme" in _read(FRAME_JS_PATH)
 
 
 @pytest.mark.unit
