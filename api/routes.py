@@ -20,6 +20,7 @@ import core.database as db_module
 from core.database import get_db_connection
 from core import snippets
 from core.crypto import write_key_file, encrypt_private_key
+from core.host_keys import host_key_fingerprint, normalize_host_key
 from api.sockets import stream_logs_over_websocket, exec_terminal_over_websocket
 from services.ssh_manager import pool, SSHCommandError
 from services.quadlet_parser import validate_quadlet_syntax, QuadletValidationError
@@ -1312,19 +1313,33 @@ async def settings_list_servers(
     is_admin: bool = Depends(get_current_user_is_admin),
 ):
     async with get_db_connection() as db, db.execute(
-        "SELECT s.id, s.name, s.ip_address, s.ssh_user, k.key_name, s.scope_filter "
+        "SELECT s.id, s.name, s.ip_address, s.ssh_user, k.key_name, s.scope_filter, s.host_key "
         "FROM servers s LEFT JOIN ssh_keys k ON s.ssh_key_id = k.id "
         "ORDER BY s.position"
     ) as cursor:
         servers = await cursor.fetchall()
+    # Shown so an admin can check a trust-on-first-use pin with `ssh-keygen -lf` (#510).
+    fingerprints = {
+        row[0]: host_key_fingerprint(row[6])
+        for row in servers if len(row) > 6 and row[6]
+    }
     return templates.TemplateResponse(request, "partials/settings_servers.html", {
         "servers": servers,
+        "host_key_fingerprints": fingerprints,
         "user_role": role,
         "is_admin": is_admin,
     })
 
 
 VALID_SCOPE_FILTERS = {"user", "global", "both"}
+
+def _supplied_host_key(text: str) -> str | None:
+    """Parse an admin-supplied host key; blank means trust on first use (#510)."""
+    try:
+        return normalize_host_key(text)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
 
 @router.post("/api/settings/servers", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
 async def settings_add_server(
@@ -1336,11 +1351,13 @@ async def settings_add_server(
     scope_filter: str = Form("both"),
     role: str = Depends(get_current_user_role),
     is_admin: bool = Depends(get_current_user_is_admin),
+    host_key: Annotated[str, Form()] = "",
 ):
     if not is_admin:
         raise HTTPException(status_code=403, detail=ADMIN_REQUIRED_DETAIL)
     if scope_filter not in VALID_SCOPE_FILTERS:
         raise HTTPException(status_code=422, detail="scope_filter must be 'user', 'global', or 'both'.")
+    pinned_key = _supplied_host_key(host_key)
 
     async with get_db_connection() as db, db.execute("SELECT id FROM ssh_keys WHERE id = ?", (ssh_key_id,)) as cursor:
         key_row = await cursor.fetchone()
@@ -1349,8 +1366,9 @@ async def settings_add_server(
         async with db.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM servers") as cur:
             next_pos = (await cur.fetchone())[0]
         await db.execute(
-            "INSERT INTO servers (name, ip_address, ssh_user, ssh_key_id, scope_filter, position) VALUES (?, ?, ?, ?, ?, ?)",
-            (name, ip_address, ssh_user, ssh_key_id, scope_filter, next_pos),
+            "INSERT INTO servers (name, ip_address, ssh_user, ssh_key_id, scope_filter, position, host_key) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (name, ip_address, ssh_user, ssh_key_id, scope_filter, next_pos, pinned_key),
         )
         await db.commit()
 
@@ -1426,12 +1444,15 @@ async def settings_repin_server_host_key(
     server_id: int,
     role: str = Depends(get_current_user_role),
     is_admin: bool = Depends(get_current_user_is_admin),
+    host_key: Annotated[str, Form()] = "",
 ):
     if not is_admin:
         raise HTTPException(status_code=403, detail=ADMIN_REQUIRED_DETAIL)
+    # Parsed first, so a typo leaves the live connection and the pin alone.
+    pinned_key = _supplied_host_key(host_key)
 
     # Drop the cached SSH connection so the next connect performs a fresh
-    # handshake against whatever key the server presents.
+    # handshake against the supplied key, or whatever key the server presents.
     conn = pool.connections.pop(server_id, None)
     if conn:
         try:
@@ -1440,7 +1461,10 @@ async def settings_repin_server_host_key(
             logger.debug(f"Failed to close stale connection for server {server_id}: {close_exc}")
 
     async with get_db_connection() as db:
-        await db.execute("UPDATE servers SET host_key = NULL WHERE id = ?", (server_id,))
+        if pinned_key:
+            await db.execute("UPDATE servers SET host_key = ? WHERE id = ?", (pinned_key, server_id))
+        else:
+            await db.execute("UPDATE servers SET host_key = NULL WHERE id = ?", (server_id,))
         await db.commit()
 
     response = await settings_list_servers(request, role, is_admin=True)

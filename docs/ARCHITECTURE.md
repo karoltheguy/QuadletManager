@@ -631,6 +631,14 @@ Server host keys are verified on every connection using a trust-on-first-use
 model (like `ssh` itself), implemented in
 [`services/ssh_manager.py`](services/ssh_manager.py):
 
+- **Provisioned key (#510):** adding a server, or resetting its key, takes
+  an optional OpenSSH public key line (`core/host_keys.py` parses it and
+  refuses private keys and several keys). It goes straight into
+  `servers.host_key`, so even the first connection is verified. A bare
+  fingerprint is not accepted: it carries no key type, and asyncssh offers
+  RSA before ed25519, so a multi-key host would present another key.
+  Settings → Servers shows the pinned key as `<type> SHA256:<hash>`, to
+  compare with `ssh-keygen -lf` on the host.
 - **First connect (unpinned):** the presented host key is trusted, then
   pinned — persisted to `servers.host_key` as an OpenSSH-format public key.
   (If the key exchange exposes no host key, e.g. GSS, nothing is pinned and
@@ -643,11 +651,13 @@ model (like `ssh` itself), implemented in
   through the sync-poll health machinery like any other connect failure.
 - **Legitimate rekeys:** an admin-only action
   (`POST /api/settings/servers/{id}/repin-host-key`, button in
-  Settings → Servers) clears the pin and drops the pooled connection; the
-  next connect re-pins. There is no silent acceptance of a changed key.
+  Settings → Servers) pins the supplied key, or clears the pin when the field
+  is blank, and drops the pooled connection; a cleared pin is re-pinned on
+  the next connect. There is no silent acceptance of a changed key.
 - **Strict mode:** setting `ssh_strict_host_keys: true` in `config.yaml`
   refuses to connect to any server without a pinned key instead of trusting
-  first use — for deployments that provision host keys out of band
+  first use — for deployments that provision every host key, in the UI or
+  out of band
   (default: `false`).
 
 ### RBAC Enforcement
@@ -959,10 +969,10 @@ flowchart TD
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/api/settings/servers` | List servers (HTML partial) |
-| POST | `/api/settings/servers` | Add server with encrypted SSH key |
+| POST | `/api/settings/servers` | Add server with encrypted SSH key and optional pinned host key |
 | PUT | `/api/settings/servers/{server_id}` | Update server scope or position |
 | DELETE | `/api/settings/servers/{server_id}` | Remove server and clean up SSH key |
-| POST | `/api/settings/servers/{server_id}/repin-host-key` | Clear pinned SSH host key; next connect re-pins (admin only) |
+| POST | `/api/settings/servers/{server_id}/repin-host-key` | Pin the supplied SSH host key, or clear the pin so the next connect re-pins (admin only) |
 | GET | `/api/settings/users` | List users (HTML partial) |
 | POST | `/api/settings/users` | Add new user |
 | PUT | `/api/settings/users/{user_id}` | Update user role |
