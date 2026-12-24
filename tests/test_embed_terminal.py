@@ -95,7 +95,20 @@ def test_frame_validates_the_connection_details():
     valid = _function(FRAME_JS.read_text(encoding="utf-8"), "validConnect")
     assert "Number.isInteger(msg.serverId) && msg.serverId > 0" in valid
     assert "msg.containerName !== ''" in valid
-    assert "SCOPES.includes(msg.scope)" in valid
+    assert "SCOPES.has(msg.scope)" in valid
+
+
+@pytest.mark.unit
+def test_socket_url_stays_on_this_origin():
+    """No message value may pick the socket's target (Sonar S8480): the URL is
+    built against location.origin, the server id is re-parsed as a number and
+    the container name is encoded as a single path segment."""
+    url = _function(FRAME_JS.read_text(encoding="utf-8"), "socketUrl")
+    assert "Number.parseInt(String(msg.serverId), 10)" in url
+    assert "encodeURIComponent(msg.containerName)" in url
+    assert ", location.origin)" in url
+    assert "searchParams.set('scope'" in url and "searchParams.set('cmd'" in url
+    assert "msg.serverId +" not in url
 
 
 @pytest.mark.unit

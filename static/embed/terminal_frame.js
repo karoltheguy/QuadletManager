@@ -66,10 +66,12 @@ function validConnect(msg) {
 }
 
 function socketUrl(msg) {
-    // Built from location and URLSearchParams only: no message-supplied
-    // string is ever concatenated into the connection target, and the
-    // params are percent-encoded by the platform, not by hand (#486).
-    const url = new URL('/ws/exec/' + msg.serverId + '/' + encodeURIComponent(msg.containerName), location.origin);
+    // The socket always goes to this origin. The server id is re-derived as a
+    // number rather than copied from the message, the container name is
+    // percent-encoded as one path segment, and the query is encoded by
+    // URLSearchParams, so no message value can change the target (#486).
+    const serverId = Number.parseInt(String(msg.serverId), 10);
+    const url = new URL('/ws/exec/' + serverId + '/' + encodeURIComponent(msg.containerName), location.origin);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     url.searchParams.set('scope', msg.scope || 'user');
     url.searchParams.set('cmd', msg.cmd || 'bash');
