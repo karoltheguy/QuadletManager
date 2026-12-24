@@ -15,6 +15,8 @@
 const PROTOCOL = 'terminal';
 const VERSION = 1;
 const SCOPES = new Set(['user', 'global']);
+// Podman's container-name rule, as api/sockets.py enforces it for /ws/exec.
+const CONTAINER_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;
 
 let term = null;
 let fitAddon = null;
@@ -60,18 +62,21 @@ function scheduleFit() {
 
 function validConnect(msg) {
     return Number.isInteger(msg.serverId) && msg.serverId > 0
-        && typeof msg.containerName === 'string' && msg.containerName !== ''
+        && typeof msg.containerName === 'string' && CONTAINER_NAME.test(msg.containerName)
         && (msg.scope === undefined || SCOPES.has(msg.scope))
         && (msg.cmd === undefined || (typeof msg.cmd === 'string' && msg.cmd !== ''));
 }
 
 function socketUrl(msg) {
     // The socket always goes to this origin. The server id is re-derived as a
-    // number rather than copied from the message, the container name is
-    // percent-encoded as one path segment, and the query is encoded by
-    // URLSearchParams, so no message value can change the target (#486).
+    // number rather than copied from the message, the container name is the
+    // part of it that matches Podman's naming rule (no '/', '?', '#' or '%'
+    // can pass), and the query is encoded by URLSearchParams, so no message
+    // value can change the target (#486).
     const serverId = Number.parseInt(String(msg.serverId), 10);
-    const url = new URL('/ws/exec/' + serverId + '/' + encodeURIComponent(msg.containerName), location.origin);
+    const name = CONTAINER_NAME.exec(msg.containerName);
+    if (name === null) throw new Error('invalid container name');
+    const url = new URL('/ws/exec/' + serverId + '/' + name[0], location.origin);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     url.searchParams.set('scope', msg.scope || 'user');
     url.searchParams.set('cmd', msg.cmd || 'bash');
