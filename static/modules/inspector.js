@@ -4,6 +4,7 @@
 
 import { state, lastStatsPerServer, runningContainersBySid } from '@qm/state';
 import { el, getRelativeTime } from '@qm/dom';
+import { layoutEditor } from '@qm/editor_bridge';
 
 export function updateInspectorStatsCard() {
     const card = document.getElementById('container-stats-card');
@@ -172,5 +173,5 @@ export function toggleInspectorExpand() {
   localStorage.setItem('qm-inspector-expanded', expanded ? 'true' : 'false');
   syncInspectorToggleBtn();
   // Monaco must re-layout after the inspector width changes
-  if (window.editor) window.editor.layout();
+  layoutEditor();
 }

@@ -61,10 +61,12 @@ def _iter_scan_files():
 
 @pytest.mark.unit
 def test_monaco_loader_is_self_hosted():
-    html = _read_text(HTML_PATH)
+    # #602: only the editor frame loads Monaco.
+    html = _read_text(os.path.join(TEMPLATES_DIR, "embed_editor.html"))
     match = MONACO_LOADER_SRC_RE.search(html)
+    assert not MONACO_LOADER_SRC_RE.search(_read_text(HTML_PATH)), "dashboard.html must not load Monaco"
     assert match, (
-        "Expected a <script> tag in dashboard.html with a src attribute matching "
+        "Expected a <script> tag in embed_editor.html with a src attribute matching "
         "/static/vendor/monaco/*loader*.js (self-hosted monaco loader), got none. "
         "Monaco should be vendored and served same-origin per issue #218."
     )

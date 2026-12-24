@@ -7,6 +7,7 @@ import { toggleTheme, toggleDensity, initDensityRadio, toggleEditorTheme,
          setEditorMode, applyChartTheme,
          applyEditorTheme, paintThemeSwatches } from '@qm/theme';
 import { showToast } from '@qm/toast';
+import { layoutEditor } from '@qm/editor_bridge';
 import { initModalDismissal, dismissModal } from '@qm/modals';
 import { toggleServerEdit, initServerReorder, initServerListRetry } from '@qm/settings';
 import { openBottomPanel, toggleBottomPanel, toggleBottomPanelExpand, toggleBottomPanelMaximize,
@@ -63,7 +64,7 @@ function handleGlobalInput(e) {
     const val = e.target.value;
     if (/^#[0-9a-fA-F]{6}$/.test(val)) {
         e.target.style.outline = '';
-        const picker = document.querySelector('input[type="color"][data-hex-id="' + e.target.id + '"]');
+        const picker = document.querySelector('input[type="color"][data-hex-id="' + CSS.escape(String(e.target.id)) + '"]');
         if (picker) picker.value = val;
     } else {
         e.target.style.outline = '2px solid red';
@@ -246,9 +247,7 @@ function handleContainersTabActivation() {
   if (panel?.classList.contains('is-maximized')) {
     document.body.classList.add('bottom-panel-maximized');
   }
-  if (window.editor) {
-    window.editor.layout();
-  }
+  layoutEditor();
 }
 
 function updateNavItemActive(tabId) {

@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <title>QuadletManager editor</title>
+    <link rel="stylesheet" href="{{ asset_url('embed.css') }}">
+    <script type="importmap" nonce="{{ request.state.csp_nonce }}">{{ {"imports": {"@qm/quadlet_lint": asset_url("quadlet_lint.js")}}|tojson }}</script>
+    <script src="{{ asset_url('vendor/monaco/vs/loader.js') }}"></script>
+    <script type="module" src="{{ asset_url('embed/editor_frame.js') }}"></script>
+</head>
+<body>
+    <div id="editor-root"></div>
+</body>
+</html>
