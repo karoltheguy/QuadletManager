@@ -14,7 +14,7 @@
  */
 const PROTOCOL = 'terminal';
 const VERSION = 1;
-const SCOPES = ['user', 'global'];
+const SCOPES = new Set(['user', 'global']);
 
 let term = null;
 let fitAddon = null;
@@ -25,7 +25,7 @@ let lastSentCols = 0;
 let lastSentRows = 0;
 
 function post(type, fields) {
-    window.parent.postMessage(Object.assign({ qm: PROTOCOL, v: VERSION, type: type }, fields), location.origin);
+    window.parent.postMessage({ qm: PROTOCOL, v: VERSION, type: type, ...fields }, location.origin);
 }
 
 function showError(text) {
@@ -42,7 +42,7 @@ function fitAndSend() {
     const root = document.getElementById('terminal-root');
     if (!term || root.clientWidth === 0 || root.clientHeight === 0) return;
     fitAddon.fit();
-    const dims = fitAddon.proposeDimensions();
+    const dims = fitAddon.proposeDimensions?.();
     if (!dims || !ws || ws.readyState !== WebSocket.OPEN) return;
     if (dims.cols === lastSentCols && dims.rows === lastSentRows) return;
     ws.send(JSON.stringify({ type: 'resize', cols: dims.cols, rows: dims.rows }));
@@ -61,16 +61,19 @@ function scheduleFit() {
 function validConnect(msg) {
     return Number.isInteger(msg.serverId) && msg.serverId > 0
         && typeof msg.containerName === 'string' && msg.containerName !== ''
-        && (msg.scope === undefined || SCOPES.includes(msg.scope))
+        && (msg.scope === undefined || SCOPES.has(msg.scope))
         && (msg.cmd === undefined || (typeof msg.cmd === 'string' && msg.cmd !== ''));
 }
 
 function socketUrl(msg) {
-    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return protocol + '//' + location.host
-        + '/ws/exec/' + msg.serverId + '/' + encodeURIComponent(msg.containerName)
-        + '?scope=' + encodeURIComponent(msg.scope || 'user')
-        + '&cmd=' + encodeURIComponent(msg.cmd || 'bash');
+    // Built from location and URLSearchParams only: no message-supplied
+    // string is ever concatenated into the connection target, and the
+    // params are percent-encoded by the platform, not by hand (#486).
+    const url = new URL('/ws/exec/' + msg.serverId + '/' + encodeURIComponent(msg.containerName), location.origin);
+    url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    url.searchParams.set('scope', msg.scope || 'user');
+    url.searchParams.set('cmd', msg.cmd || 'bash');
+    return url.toString();
 }
 
 function connect(msg) {
