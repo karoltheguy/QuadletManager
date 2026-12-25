@@ -1,3 +1,7 @@
+<div align="center">
+
+<img src="static/img/quadlet-manager-app-icon.svg" alt="QuadletManager icon" width="128" height="128">
+
 # QuadletManager
 
 ![Unit Tests](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/karoltheguy/QuadletManager/badges/unit.json)
@@ -7,6 +11,8 @@
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/11bd2708ab264c1fabeb8cbd313c6414)](https://app.codacy.com/gh/karoltheguy/QuadletManager/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 
 Manage Podman Quadlets across multiple Linux servers through SSH connections.
+
+</div>
 
 **Disclaimer**
 This has been developed with help of Claude and Gemini.
