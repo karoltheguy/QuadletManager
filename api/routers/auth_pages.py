@@ -66,7 +66,11 @@ def _login_client(request) -> str:
     LOGIN_PATH, response_class=HTMLResponse,
     responses={429: {"description": "Too many failed login attempts from this client"}},
 )
-async def login_submit(request: Request, username: str = Form(...), password: str = Form(...)):
+async def login_submit(
+    request: Request,
+    username: Annotated[str, Form(...)],
+    password: Annotated[str, Form(...)],
+):
     client = _login_client(request)
     max_failures = global_config.login_max_failures
     window = global_config.login_failure_window

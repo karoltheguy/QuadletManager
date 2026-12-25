@@ -25,6 +25,8 @@ from services.systemd_manager import VALID_SCOPES, is_managed_unit, systemctl_ac
 
 router = APIRouter()
 
+PERMISSION_DENIED = "Permission denied"
+
 
 async def _unit_access_refusal(server_id: int, unit: str, scope: str, role: str) -> HTMLResponse | None:
     """Refuse a bad scope, and a viewer naming a unit the app does not manage (#503).
@@ -66,7 +68,7 @@ async def api_systemctl_post(
     role: str = Depends(get_current_user_role)
 ):
     if role != "editor" and action != "status":
-        return HTMLResponse("Permission denied", status_code=403)
+        return HTMLResponse(PERMISSION_DENIED, status_code=403)
     refusal = await _unit_access_refusal(server_id, unit, scope, role)
     if refusal is not None:
         return refusal
@@ -107,7 +109,7 @@ AUTO_UPDATE_RESPONSES: dict[int | str, dict[str, Any]] = {
 
 def _auto_update_refusal(scope: str, role: str) -> HTMLResponse | None:
     if role != "editor":
-        return HTMLResponse("Permission denied", status_code=403)
+        return HTMLResponse(PERMISSION_DENIED, status_code=403)
     if scope not in auto_update.SCOPES:
         return HTMLResponse(INVALID_SCOPE, status_code=400)
     return None
@@ -158,7 +160,7 @@ async def api_auto_update_run(request: Request, server_id: int, scope: str, role
 def _update_image_refusal(path: str, scope: str, role: str) -> HTMLResponse | None:
     """Refuse an update before anything runs on the server (#518)."""
     if role != "editor":
-        return HTMLResponse("Permission denied", status_code=403)
+        return HTMLResponse(PERMISSION_DENIED, status_code=403)
     if scope not in VALID_SCOPES:
         return HTMLResponse(INVALID_SCOPE, status_code=400)
     if quadlet_type_of(path.rsplit("/", 1)[-1]) != "container":
@@ -224,7 +226,7 @@ async def api_pod_action(
     role: str = Depends(get_current_user_role)
 ):
     if role != "editor":
-        return HTMLResponse("Permission denied", status_code=403)
+        return HTMLResponse(PERMISSION_DENIED, status_code=403)
 
     if action not in ("start", "stop", "restart"):
         return HTMLResponse(f"Invalid pod action: {html.escape(action)}", status_code=400)

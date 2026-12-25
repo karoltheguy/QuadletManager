@@ -1,6 +1,6 @@
 """Stored SSH keys."""
 
-from typing import Optional
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse
@@ -53,7 +53,7 @@ async def api_add_key(
     request: Request,
     key_name: str = Form(...),
     private_key: str = Form(default=""),
-    key_file: Optional[UploadFile] = File(default=None),
+    key_file: Annotated[UploadFile | None, File()] = None,
     is_admin: bool = Depends(get_current_user_is_admin),
 ):
     if not is_admin:
