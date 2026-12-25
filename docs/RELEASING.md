@@ -15,12 +15,14 @@ Nothing about ordinary development changes:
 1. Branch off `main`.
 2. Open a PR. `tests.yml` runs, and `container-build.yml` builds the image
    without pushing it (`push:` is gated on the event not being a PR).
-3. Merge to `main`. That publishes `ghcr.io/karoltheguy/quadletmanager:main`
-   and `:sha-<full-sha>`, with an app version derived from the most recent tag
+3. Merge to `main`. That publishes `ghcr.io/karoltheguy/quadletmanager:beta`
+   and `:main`, with an app version derived from the most recent tag
    as a prerelease of the *next* release: one commit past `v0.3.0`, run 514
    builds as `0.4.0-dev.514`.
 
-`main` is a development build. It is **not** `latest`.
+`beta` is a development build. It is **not** `latest`, and a release tag never
+moves it. Running `container-build.yml` by hand on another branch also moves
+`beta`, to that branch's build.
 
 The version a `main` build reports is therefore always a minor ahead of the
 latest release, by design: `0.4.0-dev.N` means "after `0.3.0`, heading for
@@ -52,7 +54,7 @@ test ──> image ──> release
 - **`test`** calls `tests.yml` as a reusable workflow. The full suite must be
   green before anything outward-facing happens.
 - **`image`** calls `container-build.yml`, publishing `:0.2.0`, `:0.2`,
-  `:latest`, and `:sha-<full-sha>`, with the app version baked in as
+  and `:latest`, with the app version baked in as
   `0.2.0+build.<run>`. The run number is semver build metadata, which is
   ignored for precedence, so the image still compares equal to `0.2.0` while
   naming the Actions run that produced it.

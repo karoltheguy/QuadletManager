@@ -98,7 +98,8 @@ podman pull ghcr.io/karoltheguy/quadletmanager:0.1
 | `latest` | The newest release, whatever its version number |
 | `0.1` | The newest patch in the `0.1.x` series |
 | `0.1.0` | That exact release |
-| `main` | Changes merged but not yet released. Most likely to break |
+| `beta` | The newest development build, ahead of the latest release. Most likely to break |
+| `main` | The newest build of the `main` branch. Normally the same image as `beta` |
 
 Pin to `0.1` or an exact version for production. Releases before `1.0.0` may
 make breaking changes in a minor bump, so `latest` can move across one without
