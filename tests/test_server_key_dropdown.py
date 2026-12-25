@@ -43,11 +43,11 @@ class _AioDualMock:
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.keys.get_db_connection')
 @pytest.mark.unit
 async def test_keys_options_returns_option_elements(mock_db):
     """GET /api/keys/options should return HTML <option> tags for each key."""
-    from api.routes import api_keys_options
+    from api.routers.keys import api_keys_options
 
     _select = _AioDualMock(fetchall_result=[(1, "deploy-key"), (2, "prod-key")])
 
@@ -65,11 +65,11 @@ async def test_keys_options_returns_option_elements(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.keys.get_db_connection')
 @pytest.mark.unit
 async def test_keys_options_empty_when_no_keys(mock_db):
     """GET /api/keys/options with no keys returns only the placeholder option."""
-    from api.routes import api_keys_options
+    from api.routers.keys import api_keys_options
 
     _select = _AioDualMock(fetchall_result=[])
 
