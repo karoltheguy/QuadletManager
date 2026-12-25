@@ -262,8 +262,8 @@ async def test_get_activity_route_caps_limit():
         captured_limit["value"] = limit
         return []
 
-    with patch("api.routes.get_container_activity", side_effect=fake_get_container_activity):
-        from api.routes import get_activity
+    with patch("api.routers.overview.get_container_activity", side_effect=fake_get_container_activity):
+        from api.routers.overview import get_activity
         await get_activity(server_id=1, container="nginx", limit=999999, role="viewer")
 
     assert captured_limit["value"] <= 100, (

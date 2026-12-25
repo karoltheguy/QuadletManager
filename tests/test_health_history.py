@@ -69,11 +69,11 @@ def _make_db_mock_with_rows(rows):
 
 
 @pytest.mark.asyncio
-@patch("api.routes.get_db_connection")
+@patch("api.routers.overview.get_db_connection")
 @pytest.mark.unit
 async def test_health_history_returns_grouped_by_container(mock_get_db):
     """Rows from DB must be grouped into per-container history lists."""
-    from api.routes import api_health_history
+    from api.routers.overview import api_health_history
 
     now = int(time.time())
     rows = [
@@ -103,11 +103,11 @@ async def test_health_history_returns_grouped_by_container(mock_get_db):
 
 
 @pytest.mark.asyncio
-@patch("api.routes.get_db_connection")
+@patch("api.routers.overview.get_db_connection")
 @pytest.mark.unit
 async def test_health_history_empty_returns_empty_list(mock_get_db):
     """No rows in DB → empty JSON list."""
-    from api.routes import api_health_history
+    from api.routers.overview import api_health_history
 
     mock_get_db.return_value = _make_db_mock_with_rows([]).return_value
 
@@ -118,11 +118,11 @@ async def test_health_history_empty_returns_empty_list(mock_get_db):
 
 
 @pytest.mark.asyncio
-@patch("api.routes.get_db_connection")
+@patch("api.routers.overview.get_db_connection")
 @pytest.mark.unit
 async def test_health_history_respects_minutes_param(mock_get_db):
     """The cutoff timestamp sent to the DB must reflect the minutes parameter."""
-    from api.routes import api_health_history
+    from api.routers.overview import api_health_history
 
     mock_get_db_fn = _make_db_mock_with_rows([])
     mock_get_db.return_value = mock_get_db_fn.return_value
@@ -143,11 +143,11 @@ async def test_health_history_respects_minutes_param(mock_get_db):
 
 
 @pytest.mark.asyncio
-@patch("api.routes.get_db_connection")
+@patch("api.routers.overview.get_db_connection")
 @pytest.mark.unit
 async def test_health_history_includes_cpu_and_mem(mock_get_db):
     """Each history point must include cpu and mem for time-series charts (#88)."""
-    from api.routes import api_health_history
+    from api.routers.overview import api_health_history
 
     now = int(time.time())
     rows = [
@@ -316,11 +316,11 @@ async def test_rollup_prunes_beyond_7_days():
 
 
 @pytest.mark.asyncio
-@patch("api.routes.get_db_connection")
+@patch("api.routers.overview.get_db_connection")
 @pytest.mark.unit
 async def test_history_endpoint_accepts_large_minute_values(mock_get_db):
     """GET /api/health/history/1?minutes=10080 (7d) must return 200 with correct cutoff."""
-    from api.routes import api_health_history
+    from api.routers.overview import api_health_history
 
     mock_get_db.return_value = _make_db_mock_with_rows([]).return_value
 

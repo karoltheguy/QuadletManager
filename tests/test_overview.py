@@ -54,11 +54,11 @@ def _make_db_mock(servers_rows, history_rows):
 # =============================================================================
 
 @pytest.mark.asyncio
-@patch("api.routes.get_db_connection")
+@patch("api.routers.overview.get_db_connection")
 @pytest.mark.unit
 async def test_overview_returns_html_response(mock_get_db):
     """Endpoint must return an HTMLResponse."""
-    from api.routes import api_overview
+    from api.routers.overview import api_overview
 
     mock_get_db.return_value = _make_db_mock(
         servers_rows=[],
@@ -72,11 +72,11 @@ async def test_overview_returns_html_response(mock_get_db):
 
 
 @pytest.mark.asyncio
-@patch("api.routes.get_db_connection")
+@patch("api.routers.overview.get_db_connection")
 @pytest.mark.unit
 async def test_overview_empty_state_when_no_servers(mock_get_db):
     """When no servers are configured, the response contains the empty state marker."""
-    from api.routes import api_overview
+    from api.routers.overview import api_overview
 
     mock_get_db.return_value = _make_db_mock(
         servers_rows=[],
@@ -90,11 +90,11 @@ async def test_overview_empty_state_when_no_servers(mock_get_db):
 
 
 @pytest.mark.asyncio
-@patch("api.routes.get_db_connection")
+@patch("api.routers.overview.get_db_connection")
 @pytest.mark.unit
 async def test_overview_shows_health_badge_for_healthy_container(mock_get_db):
     """Running containers with a non-empty health_status must show a health badge."""
-    from api.routes import api_overview
+    from api.routers.overview import api_overview
 
     servers_rows = [(1, "prod-server")]
     # 3-tuple: name, is_running, health_status
@@ -132,11 +132,11 @@ async def test_overview_shows_health_badge_for_healthy_container(mock_get_db):
 
 
 @pytest.mark.asyncio
-@patch("api.routes.get_db_connection")
+@patch("api.routers.overview.get_db_connection")
 @pytest.mark.unit
 async def test_overview_no_health_badge_when_status_empty(mock_get_db):
     """Running containers with no healthcheck (empty status) must not show a badge."""
-    from api.routes import api_overview
+    from api.routers.overview import api_overview
 
     servers_rows = [(1, "prod-server")]
     history_rows = [("redis", 1, "")]
@@ -172,11 +172,11 @@ async def test_overview_no_health_badge_when_status_empty(mock_get_db):
 
 
 @pytest.mark.asyncio
-@patch("api.routes.get_db_connection")
+@patch("api.routers.overview.get_db_connection")
 @pytest.mark.unit
 async def test_overview_aggregates_running_and_stopped_counts(mock_get_db):
     """With one server and mixed container statuses, counts must appear in the HTML."""
-    from api.routes import api_overview
+    from api.routers.overview import api_overview
 
     servers_rows = [(1, "prod-server")]
     # Latest snapshot per container: name + is_running + health_status (3 cols)
@@ -220,11 +220,11 @@ async def test_overview_aggregates_running_and_stopped_counts(mock_get_db):
 
 
 @pytest.mark.asyncio
-@patch("api.routes.get_db_connection")
+@patch("api.routers.overview.get_db_connection")
 @pytest.mark.unit
 async def test_overview_total_counts_in_stat_tiles(mock_get_db):
     """Summary stat totals must be rendered in the response."""
-    from api.routes import api_overview
+    from api.routers.overview import api_overview
 
     servers_rows = [(1, "prod-server"), (2, "staging-server")]
     history_rows_s1 = [("nginx", 1, "healthy"), ("redis", 0, None)]
@@ -264,12 +264,12 @@ async def test_overview_total_counts_in_stat_tiles(mock_get_db):
 
 
 @pytest.mark.asyncio
-@patch("api.routes.get_db_connection")
+@patch("api.routers.overview.get_db_connection")
 @pytest.mark.unit
 async def test_overview_deduplicates_duplicate_db_rows(mock_get_db):
     """When DB returns duplicate rows for the same container name (e.g. from
     scope-collision writes), each container must appear exactly once in the HTML."""
-    from api.routes import api_overview
+    from api.routers.overview import api_overview
 
     servers_rows = [(1, "prod-server")]
     # Simulate two identical rows for 'nginx' — same name, same status

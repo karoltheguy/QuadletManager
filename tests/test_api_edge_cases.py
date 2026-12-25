@@ -144,7 +144,7 @@ def test_api_pod_action_exception(client):
 
 @pytest.mark.unit
 def test_api_activity_exception(client):
-    with patch("api.routes.get_container_activity") as mock_act:
+    with patch("api.routers.overview.get_container_activity") as mock_act:
         mock_act.side_effect = Exception("Activity Error")
         response = client.get("/api/activity/1?container=test", follow_redirects=False)
         assert response.status_code == 500
