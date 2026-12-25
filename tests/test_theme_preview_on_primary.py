@@ -117,7 +117,7 @@ console.log(JSON.stringify(result));
     finally:
         os.unlink(js_path)
 
-    from api.routes import _on_primary_for
+    from api.routers.themes import _on_primary_for
 
     for color in COLOR_CORPUS:
         py_value = _on_primary_for(color).lower()

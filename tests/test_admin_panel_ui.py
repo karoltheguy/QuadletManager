@@ -19,8 +19,8 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 
 
 @pytest.mark.asyncio
-@patch('api.routes._ensure_default_theme', new_callable=AsyncMock)
-@patch('api.routes.load_active_theme', new_callable=AsyncMock,
+@patch('api.routers.themes._ensure_default_theme', new_callable=AsyncMock)
+@patch('api.routers.themes.load_active_theme', new_callable=AsyncMock,
        return_value={"mode_pref": "auto", "light": {}, "dark": {}})
 @patch('api.routes.get_current_user_is_admin', return_value=True)
 @patch('api.routes.get_current_user_role', return_value='editor')
@@ -51,8 +51,8 @@ async def test_dashboard_view_passes_is_admin_true(mock_role, mock_admin, mock_l
 
 
 @pytest.mark.asyncio
-@patch('api.routes._ensure_default_theme', new_callable=AsyncMock)
-@patch('api.routes.load_active_theme', new_callable=AsyncMock,
+@patch('api.routers.themes._ensure_default_theme', new_callable=AsyncMock)
+@patch('api.routers.themes.load_active_theme', new_callable=AsyncMock,
        return_value={"mode_pref": "auto", "light": {}, "dark": {}})
 @pytest.mark.unit
 async def test_dashboard_view_passes_is_admin_false(mock_load, mock_ensure):

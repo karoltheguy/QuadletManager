@@ -63,7 +63,7 @@ async def fresh_db(tmp_path):
 
 @pytest.mark.parametrize("brand_hex", ["#7a7f4a", "#767676", "#8a6a3a"])
 def test_on_primary_for_meets_wcag_aa_against_hostile_brand_colors(brand_hex):
-    from api.routes import _on_primary_for
+    from api.routers.themes import _on_primary_for
 
     on_color = _on_primary_for(brand_hex)
     ratio = contrast_ratio(on_color, brand_hex)
@@ -76,13 +76,13 @@ def test_on_primary_for_meets_wcag_aa_against_hostile_brand_colors(brand_hex):
 # ── Contract 2: _on_primary_for reproduces the existing hand-picked defaults ──
 
 def test_on_primary_for_reproduces_dark_default_for_light_theme_brand():
-    from api.routes import _on_primary_for
+    from api.routers.themes import _on_primary_for
 
     assert _on_primary_for("#14b8a6") == "#1c1f24"
 
 
 def test_on_primary_for_reproduces_white_default_for_dark_theme_brand():
-    from api.routes import _on_primary_for
+    from api.routers.themes import _on_primary_for
 
     assert _on_primary_for("#0e7268") == "#ffffff"
 
@@ -95,7 +95,7 @@ async def test_load_active_theme_injects_brand_on_primary_for_custom_colors(fres
     """When a hostile custom brand_primary is stored for each mode, load_active_theme
     must inject a brand_on_primary key into that mode's dict which meets WCAG AA
     contrast against that mode's own stored brand_primary."""
-    from api.routes import load_active_theme, _ensure_default_theme
+    from api.routers.themes import load_active_theme, _ensure_default_theme
 
     await _ensure_default_theme(user_id=1)
 
@@ -148,7 +148,7 @@ async def test_load_active_theme_injects_brand_on_primary_for_custom_colors(fres
 @pytest.mark.asyncio
 @pytest.mark.unit
 async def test_load_active_theme_does_not_inject_brand_on_primary_for_empty_overrides(fresh_db):
-    from api.routes import load_active_theme, _ensure_default_theme
+    from api.routers.themes import load_active_theme, _ensure_default_theme
 
     await _ensure_default_theme(user_id=1)
 
