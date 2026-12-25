@@ -8,8 +8,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
+from api.routers import units
 from api import auth
-from api import routes
 from main import app
 from services.image_update import container_image, pull_image, pullable
 from services.ssh_manager import SSHCommandError
@@ -81,19 +81,19 @@ class _Remote:
 @pytest.fixture
 def remote():
     fake = _Remote()
-    with patch("api.routes.pool.execute_command", new=fake):
+    with patch("api.routers.units.pool.execute_command", new=fake):
         yield fake
 
 
 @pytest.fixture
 def events():
-    with patch("api.routes._get_session", new_callable=AsyncMock, return_value={"username": "ed"}), \
-         patch("api.routes.record_container_event", new_callable=AsyncMock) as record:
+    with patch("api.routers.units._get_session", new_callable=AsyncMock, return_value={"username": "ed"}), \
+         patch("api.routers.units.record_container_event", new_callable=AsyncMock) as record:
         yield record
 
 
 async def _update(path=GLOBAL_PATH, scope="global", role="editor"):
-    return await routes.api_update_image(request=MagicMock(), server_id=1, path=path, scope=scope, role=role)
+    return await units.api_update_image(request=MagicMock(), server_id=1, path=path, scope=scope, role=role)
 
 
 @pytest.mark.asyncio

@@ -100,18 +100,18 @@ async def test_fetch_file_container_passes_quadlet_type(mock_exec):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.units.pool.execute_command', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_pod_action_stop(mock_exec):
     """api_pod_action with action=stop must run `systemctl stop <base>-pod.service`."""
-    from api.routes import api_pod_action
+    from api.routers.units import api_pod_action
 
     mock_exec.return_value = "kestra pod stopped"
     mock_request = MagicMock()
 
-    with patch('api.routes._get_session', new_callable=AsyncMock) as mock_session:
+    with patch('api.routers.units._get_session', new_callable=AsyncMock) as mock_session:
         mock_session.return_value = {"username": "editor_user"}
-        with patch('api.routes.record_container_event', new_callable=AsyncMock):
+        with patch('api.routers.units.record_container_event', new_callable=AsyncMock):
             response = await api_pod_action(
                 request=mock_request,
                 server_id=1,
@@ -127,18 +127,18 @@ async def test_pod_action_stop(mock_exec):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.units.pool.execute_command', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_pod_action_start(mock_exec):
     """api_pod_action with action=start must run `systemctl start <base>-pod.service`."""
-    from api.routes import api_pod_action
+    from api.routers.units import api_pod_action
 
     mock_exec.return_value = "kestra pod started"
     mock_request = MagicMock()
 
-    with patch('api.routes._get_session', new_callable=AsyncMock) as mock_session:
+    with patch('api.routers.units._get_session', new_callable=AsyncMock) as mock_session:
         mock_session.return_value = {"username": "editor_user"}
-        with patch('api.routes.record_container_event', new_callable=AsyncMock):
+        with patch('api.routers.units.record_container_event', new_callable=AsyncMock):
             response = await api_pod_action(
                 request=mock_request,
                 server_id=1,
@@ -153,18 +153,18 @@ async def test_pod_action_start(mock_exec):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.units.pool.execute_command', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_pod_action_restart(mock_exec):
     """api_pod_action with action=restart must run `systemctl restart <base>-pod.service`."""
-    from api.routes import api_pod_action
+    from api.routers.units import api_pod_action
 
     mock_exec.return_value = "kestra pod restarted"
     mock_request = MagicMock()
 
-    with patch('api.routes._get_session', new_callable=AsyncMock) as mock_session:
+    with patch('api.routers.units._get_session', new_callable=AsyncMock) as mock_session:
         mock_session.return_value = {"username": "editor_user"}
-        with patch('api.routes.record_container_event', new_callable=AsyncMock):
+        with patch('api.routers.units.record_container_event', new_callable=AsyncMock):
             response = await api_pod_action(
                 request=mock_request,
                 server_id=1,
@@ -182,7 +182,7 @@ async def test_pod_action_restart(mock_exec):
 @pytest.mark.unit
 async def test_pod_action_viewer_forbidden():
     """Viewers must be forbidden from pod actions (start/stop/restart)."""
-    from api.routes import api_pod_action
+    from api.routers.units import api_pod_action
 
     mock_request = MagicMock()
     response = await api_pod_action(
@@ -200,7 +200,7 @@ async def test_pod_action_viewer_forbidden():
 @pytest.mark.unit
 async def test_pod_action_rejects_invalid_action():
     """Only start/stop/restart are valid pod actions."""
-    from api.routes import api_pod_action
+    from api.routers.units import api_pod_action
 
     mock_request = MagicMock()
     response = await api_pod_action(
@@ -218,7 +218,7 @@ async def test_pod_action_rejects_invalid_action():
 @pytest.mark.unit
 async def test_pod_action_invalid_action_escapes_html():
     """Reflecting an invalid action back to the client must escape HTML (CWE-79)."""
-    from api.routes import api_pod_action
+    from api.routers.units import api_pod_action
 
     mock_request = MagicMock()
     malicious_action = '<script>alert(1)</script>'
@@ -239,19 +239,19 @@ async def test_pod_action_invalid_action_escapes_html():
 
 
 @pytest.mark.asyncio
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.units.pool.execute_command', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_pod_action_user_scope_no_sudo(mock_exec):
     """User scope pod actions must NOT use sudo, and must use `systemctl --user`."""
-    from api.routes import api_pod_action
+    from api.routers.units import api_pod_action
     from services.systemd_manager import ROOTLESS_ENV_PREFIX
 
     mock_exec.return_value = "ok"
     mock_request = MagicMock()
 
-    with patch('api.routes._get_session', new_callable=AsyncMock) as mock_session:
+    with patch('api.routers.units._get_session', new_callable=AsyncMock) as mock_session:
         mock_session.return_value = {"username": "editor_user"}
-        with patch('api.routes.record_container_event', new_callable=AsyncMock):
+        with patch('api.routers.units.record_container_event', new_callable=AsyncMock):
             await api_pod_action(
                 request=mock_request,
                 server_id=1,
@@ -268,18 +268,18 @@ async def test_pod_action_user_scope_no_sudo(mock_exec):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.units.pool.execute_command', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_pod_action_global_scope_uses_sudo(mock_exec):
     """Global scope pod actions must use sudo, and must use plain `systemctl`."""
-    from api.routes import api_pod_action
+    from api.routers.units import api_pod_action
 
     mock_exec.return_value = "ok"
     mock_request = MagicMock()
 
-    with patch('api.routes._get_session', new_callable=AsyncMock) as mock_session:
+    with patch('api.routers.units._get_session', new_callable=AsyncMock) as mock_session:
         mock_session.return_value = {"username": "editor_user"}
-        with patch('api.routes.record_container_event', new_callable=AsyncMock):
+        with patch('api.routers.units.record_container_event', new_callable=AsyncMock):
             await api_pod_action(
                 request=mock_request,
                 server_id=1,
@@ -296,18 +296,18 @@ async def test_pod_action_global_scope_uses_sudo(mock_exec):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.units.pool.execute_command', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_pod_action_records_event(mock_exec):
     """Pod actions must record a container event like systemctl actions do."""
-    from api.routes import api_pod_action
+    from api.routers.units import api_pod_action
 
     mock_exec.return_value = "ok"
     mock_request = MagicMock()
 
-    with patch('api.routes._get_session', new_callable=AsyncMock) as mock_session:
+    with patch('api.routers.units._get_session', new_callable=AsyncMock) as mock_session:
         mock_session.return_value = {"username": "editor_user"}
-        with patch('api.routes.record_container_event', new_callable=AsyncMock) as mock_record:
+        with patch('api.routers.units.record_container_event', new_callable=AsyncMock) as mock_record:
             await api_pod_action(
                 request=mock_request,
                 server_id=1,

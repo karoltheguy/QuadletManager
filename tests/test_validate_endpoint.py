@@ -16,13 +16,13 @@ from services.ssh_manager import SSHCommandError
 @pytest.mark.asyncio
 @pytest.mark.unit
 @pytest.mark.parametrize("exit_code", [3, 4])
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.units.pool.execute_command', new_callable=AsyncMock)
 async def test_systemctl_status_returns_body_for_inactive_and_failed_units(mock_execute_command, exit_code):
     """systemctl status exits 3 (inactive) or 4 (failed) even though it
     successfully produced status output; the endpoint should surface that
     output with HTTP 200, not treat the non-zero exit as an error (#336).
     """
-    from api.routes import api_systemctl_status
+    from api.routers.units import api_systemctl_status
 
     status_output = (
         "unit.service - description\n"

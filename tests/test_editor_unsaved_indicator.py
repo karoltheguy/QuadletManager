@@ -55,12 +55,10 @@ def client():
 def test_save_success_sets_quadlet_saved_trigger(client):
     with patch("api.routes.write_remote_file", new_callable=AsyncMock) as mock_write, \
          patch("api.routes.reload_and_restart", new_callable=AsyncMock) as mock_reload, \
-         patch("api.routes.systemctl_action", new_callable=AsyncMock) as mock_status, \
          patch("api.routes.pool.execute_command", new_callable=AsyncMock) as mock_exec, \
          patch("api.routes.get_db_connection") as mock_conn:
         mock_write.return_value = None
         mock_reload.return_value = None
-        mock_status.return_value = "active"
         mock_exec.return_value = "1234567890"
 
         mock_db = AsyncMock()

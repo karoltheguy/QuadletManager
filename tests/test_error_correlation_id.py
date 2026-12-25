@@ -101,7 +101,7 @@ def test_validate_error_has_correlation_id_and_logs_exception(client, caplog):
 @pytest.mark.unit
 def test_systemctl_status_error_has_correlation_id_and_logs_exception(client, caplog):
     with caplog.at_level(logging.ERROR, logger="quadlet-manager.routes"):
-        with patch("api.routes.systemctl_action") as mock_action:
+        with patch("api.routers.units.systemctl_action") as mock_action:
             mock_action.side_effect = Exception(SENTINEL)
             response = client.get(
                 "/api/systemctl/status/1?unit=test&scope=user",

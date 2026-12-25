@@ -67,14 +67,14 @@ async def test_viewer_cannot_create():
 @pytest.mark.asyncio
 @pytest.mark.unit
 async def test_viewer_cannot_systemctl_post():
-    from api.routes import api_systemctl_post
+    from api.routers.units import api_systemctl_post
     from unittest.mock import MagicMock
 
     role = "viewer"
 
     # viewer can check status (action="status")
-    with patch('api.routes.systemctl_action', new_callable=AsyncMock) as mock_action, \
-            patch('api.routes.is_managed_unit', new_callable=AsyncMock, return_value=True):
+    with patch('api.routers.units.systemctl_action', new_callable=AsyncMock) as mock_action, \
+            patch('api.routers.units.is_managed_unit', new_callable=AsyncMock, return_value=True):
         mock_action.return_value = "fake status"
         mock_request = MagicMock()
         response = await api_systemctl_post(
@@ -110,13 +110,11 @@ async def test_viewer_cannot_systemctl_post():
 @patch('api.routes.get_db_connection')
 @patch('api.routes.pool.execute_command', new_callable=AsyncMock)
 @patch('api.routes.reload_and_restart', new_callable=AsyncMock)
-@patch('api.routes.systemctl_action', new_callable=AsyncMock)
 @pytest.mark.unit
-async def test_editor_can_save(mock_systemctl, mock_reload, mock_execute, mock_db):
+async def test_editor_can_save(mock_reload, mock_execute, mock_db):
     from api.routes import save_file
 
     role = "editor"
-    mock_systemctl.return_value = "Active: active (running)"
     # execute_command is called for: 1) tee write, 2) stat -c %Y
     mock_execute.side_effect = ["", "1709827200\n"]
 
@@ -494,17 +492,17 @@ async def test_viewer_cannot_update_server(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.systemctl_action', new_callable=AsyncMock)
+@patch('api.routers.units.systemctl_action', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_editor_can_systemctl_post(mock_action):
-    from api.routes import api_systemctl_post
+    from api.routers.units import api_systemctl_post
     from unittest.mock import MagicMock
 
     role = "editor"
     mock_action.return_value = "fake result"
     mock_request = MagicMock()
 
-    with patch('api.routes._get_session', new_callable=AsyncMock) as mock_session:
+    with patch('api.routers.units._get_session', new_callable=AsyncMock) as mock_session:
         mock_session.return_value = {"username": "editor_user"}
         with patch('services.container_events.record_container_event', new_callable=AsyncMock):
             response = await api_systemctl_post(
@@ -554,14 +552,12 @@ async def test_save_invalid_container_returns_validation_error(mock_execute):
 @patch('api.routes.get_db_connection')
 @patch('api.routes.pool.execute_command', new_callable=AsyncMock)
 @patch('api.routes.reload_and_restart', new_callable=AsyncMock)
-@patch('api.routes.systemctl_action', new_callable=AsyncMock)
 @pytest.mark.unit
-async def test_save_valid_container_proceeds(mock_systemctl, mock_reload, mock_execute, mock_db):
+async def test_save_valid_container_proceeds(mock_reload, mock_execute, mock_db):
     """Saving a .container file with valid content must write the file."""
     from api.routes import save_file
 
     valid_content = "[Container]\nImage=nginx:latest\nNetwork=host\n"
-    mock_systemctl.return_value = "Active: active (running)"
     mock_execute.side_effect = ["", "1709827200\n"]
 
     conn_mock = AsyncMock()

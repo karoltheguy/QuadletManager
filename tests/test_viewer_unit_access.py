@@ -12,9 +12,9 @@ from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+from api.routers import units
 from api.routers import websockets
 from api import auth
-from api import routes
 from services import systemd_manager
 from main import app
 from tests.accounts import create_user, query, submit_login
@@ -32,7 +32,7 @@ def client():
 @pytest.fixture
 def systemctl(monkeypatch):
     mock = AsyncMock(return_value="● web.service - active")
-    monkeypatch.setattr(routes, "systemctl_action", mock)
+    monkeypatch.setattr(units, "systemctl_action", mock)
     return mock
 
 

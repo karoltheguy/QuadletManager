@@ -88,7 +88,7 @@ def test_api_save_exception(client):
 
 @pytest.mark.unit
 def test_api_systemctl_status_exception(client):
-    with patch("api.routes.systemctl_action") as mock_action:
+    with patch("api.routers.units.systemctl_action") as mock_action:
         mock_action.side_effect = Exception("Status Error")
         response = client.get("/api/systemctl/status/1?unit=test&scope=user", follow_redirects=False)
         assert response.status_code == 200
@@ -97,7 +97,7 @@ def test_api_systemctl_status_exception(client):
 
 @pytest.mark.unit
 def test_api_systemctl_post_exception(client):
-    with patch("api.routes.systemctl_action") as mock_action:
+    with patch("api.routers.units.systemctl_action") as mock_action:
         mock_action.side_effect = Exception("Action Error")
         # Action needs to be start/stop/restart/status, role is editor by default for TestClient if we mock it? Wait, we're not mocking auth here, but TestClient with dev_auto_login=True uses 'editor'.
         response = client.post("/api/systemctl/1", params={"action": "start", "unit": "test", "scope": "user"}, follow_redirects=False)
@@ -108,7 +108,7 @@ def test_api_systemctl_post_exception(client):
 
 @pytest.mark.unit
 def test_api_systemctl_post_ssh_command_error(client):
-    with patch("api.routes.systemctl_action") as mock_action:
+    with patch("api.routers.units.systemctl_action") as mock_action:
         mock_action.side_effect = SSHCommandError(
             "Command execution failed: unit not found", exit_status=1, stderr="Unit test.service not found."
         )
@@ -118,8 +118,8 @@ def test_api_systemctl_post_ssh_command_error(client):
 
 @pytest.mark.unit
 def test_api_systemctl_post_status_fetch_failure_not_misreported(client):
-    with patch("api.routes.systemctl_action") as mock_action, \
-         patch("api.routes.record_container_event", new_callable=AsyncMock):
+    with patch("api.routers.units.systemctl_action") as mock_action, \
+         patch("api.routers.units.record_container_event", new_callable=AsyncMock):
         # systemctl status exits 3 for an inactive unit; the action call itself
         # succeeded, so this must not be reported as an action failure.
         mock_action.side_effect = [
@@ -134,7 +134,7 @@ def test_api_systemctl_post_status_fetch_failure_not_misreported(client):
 
 @pytest.mark.unit
 def test_api_pod_action_exception(client):
-    with patch("api.routes.pool.execute_command") as mock_exec:
+    with patch("api.routers.units.pool.execute_command") as mock_exec:
         mock_exec.side_effect = Exception("Pod Error")
         response = client.post("/api/pod-action/1", params={"action": "start", "pod_name": "test", "scope": "user"}, follow_redirects=False)
         # 500, not 200: returning 200 on failure was the bug in #339 (htmx:responseError never fired)

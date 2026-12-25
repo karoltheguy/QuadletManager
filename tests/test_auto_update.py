@@ -96,7 +96,7 @@ class _Remote:
 @pytest.fixture
 def remote():
     fake = _Remote()
-    with patch("api.routes.pool.execute_command", new=fake):
+    with patch("api.routers.units.pool.execute_command", new=fake):
         yield fake
 
 

@@ -1,20 +1,17 @@
 import asyncio
 import hashlib
-import html
 import logging
 import os
 import re
 import shlex
-from typing import Any
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from api.auth import _get_session, get_current_user_role
+from api.auth import get_current_user_role
 from api.responses import (
     AUTH_REDIRECT_RESPONSES,
     EDITOR_PATH_CONFINED_RESPONSES,
-    INVALID_SCOPE,
     PATH_CONFINED_RESPONSES,
     _log_error_ref,
     _toast,
@@ -27,14 +24,13 @@ from api.routers import (
     servers,
     snippets,
     themes,
+    units,
     users,
     websockets,
 )
 from api.templating import templates
 from core.database import get_db_connection
-from services import auto_update
-from services.container_events import record_container_event
-from services.image_update import container_image, pull_image, pullable
+from services.image_update import container_image, pullable
 from services.quadlet_naming import base_name_of, quadlet_type_of, unit_name_for
 from services.quadlet_parser import QuadletValidationError, validate_quadlet_syntax
 from services.quadlet_validator import validate_remote
@@ -46,13 +42,7 @@ from services.remote_fs import (
 )
 from services.ssh_manager import SSHCommandError, pool
 from services.sync_engine import parse_mtime
-from services.systemd_manager import (
-    VALID_SCOPES,
-    fetch_unit_states,
-    is_managed_unit,
-    reload_and_restart,
-    systemctl_action,
-)
+from services.systemd_manager import fetch_unit_states, reload_and_restart
 
 logger = logging.getLogger("quadlet-manager.routes")
 router = APIRouter()
@@ -65,6 +55,7 @@ router.include_router(app_settings.router)
 router.include_router(auth_pages.router)
 router.include_router(websockets.router)
 router.include_router(overview.router)
+router.include_router(units.router)
 
 
 # Fire-and-forget tasks are parked here until they finish. The event loop only
@@ -263,231 +254,6 @@ async def validate_quadlet(
     except SSHCommandError as e:  # SSHTimeoutError is a subclass
         ref = _log_error_ref("Validation failed", e)
         return JSONResponse({"error": f"Validation failed (ref: {ref})"}, status_code=502)
-
-
-async def _unit_access_refusal(server_id: int, unit: str, scope: str, role: str) -> HTMLResponse | None:
-    """Refuse a bad scope, and a viewer naming a unit the app does not manage (#503).
-
-    Status and journals are read as root, so without this a viewer could read
-    any system unit. Editors are not restricted here.
-    """
-    if scope not in VALID_SCOPES:
-        return HTMLResponse(INVALID_SCOPE, status_code=400)
-    if role != "editor" and not await is_managed_unit(server_id, unit, scope):
-        return HTMLResponse("Unit not found", status_code=404)
-    return None
-
-
-@router.get("/api/systemctl/status/{server_id}", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
-async def api_systemctl_status(server_id: int, unit: str, scope: str, role: str = Depends(get_current_user_role)):
-    refusal = await _unit_access_refusal(server_id, unit, scope, role)
-    if refusal is not None:
-        return refusal
-    try:
-        output = await systemctl_action(server_id, "status", unit, scope)
-        return HTMLResponse(output)
-    except SSHCommandError as e:
-        if e.exit_status in (3, 4) and e.stderr:
-            return HTMLResponse(e.stderr)
-        ref = _log_error_ref("Error fetching systemctl status", e)
-        return HTMLResponse(f"Failed to get status (ref: {ref})")
-    except Exception as e:
-        ref = _log_error_ref("Error fetching systemctl status", e)
-        return HTMLResponse(f"Failed to get status (ref: {ref})")
-
-@router.post("/api/systemctl/{server_id}", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
-async def api_systemctl_post(
-    request: Request,
-    server_id: int,
-    action: str,
-    unit: str,
-    scope: str,
-    role: str = Depends(get_current_user_role)
-):
-    if role != "editor" and action != "status":
-        return HTMLResponse("Permission denied", status_code=403)
-    refusal = await _unit_access_refusal(server_id, unit, scope, role)
-    if refusal is not None:
-        return refusal
-
-    try:
-        await systemctl_action(server_id, action, unit, scope)
-
-        # Record event for start/stop/restart actions
-        if action in ("start", "stop", "restart"):
-            session = await _get_session(request)
-            username = session["username"]
-            stem = base_name_of(unit)
-            await record_container_event(server_id, stem, action, triggered_by=username)
-    except SSHCommandError as e:
-        ref = _log_error_ref(f"Systemctl action '{action}' failed", e)
-        message = html.escape(e.stderr) if e.stderr else f"Action failed (ref: {ref})"
-        return HTMLResponse(message, status_code=502)
-    except Exception as e:
-        ref = _log_error_ref(f"Systemctl action '{action}' failed", e)
-        return HTMLResponse(f"Action failed (ref: {ref})", status_code=500)
-
-    try:
-        output = await systemctl_action(server_id, "status", unit, scope)
-        return HTMLResponse(output)
-    except SSHCommandError as e:
-        # systemctl status exits 3 for an inactive unit, so a failure here
-        # doesn't mean the action above failed; #336 owns the root cause.
-        ref = _log_error_ref(f"Error fetching systemctl status after '{action}'", e)
-        return HTMLResponse(f"Action completed but status could not be read (ref: {ref})")
-
-AUTO_UPDATE_RESPONSES: dict[int | str, dict[str, Any]] = {
-    **AUTH_REDIRECT_RESPONSES,
-    400: {"description": "Unknown scope"},
-    403: {"description": "Viewer role cannot run auto-update"},
-    502: {"description": "podman auto-update failed without a result"},
-}
-
-
-def _auto_update_refusal(scope: str, role: str) -> HTMLResponse | None:
-    if role != "editor":
-        return HTMLResponse("Permission denied", status_code=403)
-    if scope not in auto_update.SCOPES:
-        return HTMLResponse(INVALID_SCOPE, status_code=400)
-    return None
-
-
-async def _auto_update_response(request: Request, server_id: int, scope: str, *, dry_run: bool):
-    """Run auto-update and render the preview modal or the results (#519).
-
-    A failure with no result comes back as plain text: the global
-    htmx:responseError handler shows it as a toast, and no Confirm is offered.
-    """
-    try:
-        rows, error = await auto_update.run(server_id, scope, dry_run=dry_run)
-    except SSHCommandError as e:
-        ref = _log_error_ref("podman auto-update failed", e)
-        return HTMLResponse(html.escape(e.stderr) if e.stderr else f"Auto-update failed (ref: {ref})", status_code=502)
-    except Exception as e:
-        ref = _log_error_ref("podman auto-update failed", e)
-        return HTMLResponse(f"Auto-update failed (ref: {ref})", status_code=502)
-    return templates.TemplateResponse(request, "partials/auto_update.html", {
-        "server_id": server_id,
-        "scope": scope,
-        "rows": rows,
-        "pending": [row for row in rows if row["updated"] == "pending"],
-        "error": error,
-        "dry_run": dry_run,
-    })
-
-
-@router.get("/api/auto-update/{server_id}/preview", response_class=HTMLResponse, responses=AUTO_UPDATE_RESPONSES)
-async def api_auto_update_preview(request: Request, server_id: int, scope: str, role: str = Depends(get_current_user_role)):
-    """Dry run: list the units with a pending update and offer to run it."""
-    refusal = _auto_update_refusal(scope, role)
-    if refusal is not None:
-        return refusal
-    return await _auto_update_response(request, server_id, scope, dry_run=True)
-
-
-@router.post("/api/auto-update/{server_id}", response_class=HTMLResponse, responses=AUTO_UPDATE_RESPONSES)
-async def api_auto_update_run(request: Request, server_id: int, scope: str, role: str = Depends(get_current_user_role)):
-    """Real run: podman pulls, restarts and rolls back the units itself."""
-    refusal = _auto_update_refusal(scope, role)
-    if refusal is not None:
-        return refusal
-    return await _auto_update_response(request, server_id, scope, dry_run=False)
-
-
-def _update_image_refusal(path: str, scope: str, role: str) -> HTMLResponse | None:
-    """Refuse an update before anything runs on the server (#518)."""
-    if role != "editor":
-        return HTMLResponse("Permission denied", status_code=403)
-    if scope not in VALID_SCOPES:
-        return HTMLResponse(INVALID_SCOPE, status_code=400)
-    if quadlet_type_of(path.rsplit("/", 1)[-1]) != "container":
-        return HTMLResponse("Only container quadlets can be updated", status_code=400)
-    return None
-
-
-@router.post("/api/update-image/{server_id}", response_class=HTMLResponse, responses=EDITOR_PATH_CONFINED_RESPONSES)
-async def api_update_image(
-    request: Request,
-    server_id: int,
-    path: str,
-    scope: str,
-    role: str = Depends(get_current_user_role)
-):
-    """Pull the latest image of a container quadlet, then restart its unit (#518).
-
-    The image is read from the file on the server, never taken from the
-    client. A failed pull leaves the unit running as it was.
-    """
-    refusal = _update_image_refusal(path, scope, role)
-    if refusal is not None:
-        return refusal
-    try:
-        path = ensure_within_quadlet_dir(path, scope)
-    except ValueError:
-        return HTMLResponse("Path is outside the quadlet directory", status_code=400)
-    unit = unit_name_for(path.rsplit("/", 1)[-1])
-    try:
-        content = await pool.execute_command(server_id, f"cat {shlex.quote(path)}", use_sudo=is_global_scope(scope))
-        image = container_image(content)
-        if not pullable(image):
-            return HTMLResponse("This container has no image to pull", status_code=400)
-        await pull_image(server_id, image, scope)
-        await systemctl_action(server_id, "restart", unit, scope)
-        session = await _get_session(request)
-        await record_container_event(
-            server_id, base_name_of(unit), "restart",
-            triggered_by=session["username"], details=f"Updated image {image}",
-        )
-    except SSHCommandError as e:
-        ref = _log_error_ref("Image update failed", e)
-        message = html.escape(e.stderr) if e.stderr else f"Update failed (ref: {ref})"
-        return HTMLResponse(message, status_code=502)
-    except Exception as e:
-        ref = _log_error_ref("Image update failed", e)
-        return HTMLResponse(f"Update failed (ref: {ref})", status_code=500)
-
-    try:
-        return HTMLResponse(await systemctl_action(server_id, "status", unit, scope))
-    except SSHCommandError as e:
-        ref = _log_error_ref("Error fetching systemctl status after image update", e)
-        return HTMLResponse(f"Updated, but status could not be read (ref: {ref})")
-
-
-@router.post("/api/pod-action/{server_id}", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
-async def api_pod_action(
-    request: Request,
-    server_id: int,
-    action: str,
-    pod_name: str,
-    scope: str,
-    role: str = Depends(get_current_user_role)
-):
-    if role != "editor":
-        return HTMLResponse("Permission denied", status_code=403)
-
-    if action not in ("start", "stop", "restart"):
-        return HTMLResponse(f"Invalid pod action: {html.escape(action)}", status_code=400)
-
-    unit_name = unit_name_for(f"{pod_name}.pod")
-
-    try:
-        output = await systemctl_action(server_id, action, unit_name, scope)
-
-        # Every action the allowlist above admits mutates the pod, so all of
-        # them are recorded. Unlike /api/systemctl, this route has no
-        # read-only action to filter out here.
-        session = await _get_session(request)
-        username = session["username"]
-        await record_container_event(server_id, pod_name, action, triggered_by=username)
-
-        return HTMLResponse(output)
-    except SSHCommandError as e:
-        ref = _log_error_ref(f"Pod action '{action}' failed", e)
-        message = html.escape(e.stderr) if e.stderr else f"Pod action failed (ref: {ref})"
-        return HTMLResponse(message, status_code=502)
-    except Exception as e:
-        ref = _log_error_ref(f"Pod action '{action}' failed", e)
-        return HTMLResponse(f"Pod action failed (ref: {ref})", status_code=500)
 
 @router.get("/api/modal/new", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
 async def new_file_modal(request: Request, server_id: int | None = None, role: str = Depends(get_current_user_role)):
