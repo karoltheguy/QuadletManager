@@ -266,7 +266,7 @@ async def test_repin_endpoint_requires_admin():
 @pytest.mark.unit
 async def test_repin_endpoint_clears_stored_key_and_pool_entry_for_admin():
     from api.routers.servers import settings_repin_server_host_key
-    from api.routes import pool
+    from services.ssh_manager import pool
 
     pool.connections[1] = MagicMock()
 

@@ -14,17 +14,13 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request, WebSocket
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
 import services.sync_engine as sync_engine
-from api import auth
 from api.auth import (
     AuthRedirect,
     CHANGE_PASSWORD_PATH,
     COOKIE_NAME,
     LOGIN_PATH,
-    SESSION_DURATION_CHOICES,
-    SESSION_DURATION_LABELS,
     _current_session,
     _get_session,
-    _persist_session_duration,
     _set_session_cookie,
     get_current_user_id,
     get_current_user_is_admin,
@@ -33,16 +29,14 @@ from api.auth import (
     get_optional_user_role,
 )
 from api.responses import (
-    ADMIN_REQUIRED_DETAIL,
     AUTH_REDIRECT_RESPONSES,
     EDITOR_PATH_CONFINED_RESPONSES,
     INVALID_SCOPE,
     PATH_CONFINED_RESPONSES,
-    PERMISSION_DENIED_HTML,
     _log_error_ref,
     _toast,
 )
-from api.routers import keys, servers, snippets, themes, users
+from api.routers import app_settings, keys, servers, snippets, themes, users
 from api.routers.themes import _ensure_default_theme, load_active_theme
 from api.sockets import exec_terminal_over_websocket, stream_logs_over_websocket
 from api.templating import templates
@@ -81,6 +75,7 @@ router.include_router(snippets.router)
 router.include_router(keys.router)
 router.include_router(users.router)
 router.include_router(servers.router)
+router.include_router(app_settings.router)
 
 
 # Fire-and-forget tasks are parked here until they finish. The event loop only
@@ -95,47 +90,7 @@ def _spawn_background(coro) -> asyncio.Task:
     _background_tasks.add(task)
     task.add_done_callback(_background_tasks.discard)
     return task
-
-LOG_LEVEL_SETTING_KEY = "log_level"
-LOG_LEVEL_CHOICES = ("DEBUG", "INFO", "WARNING")
 LOGIN_TEMPLATE = "login.html"
-SETTINGS_ADMIN_TEMPLATE = "partials/settings_admin.html"
-
-# Mutable at runtime via PUT /api/settings/log-level; seeded the same way main.py seeds
-# its own startup logging.basicConfig level, until a value is persisted to the settings table.
-_log_level = os.getenv("LOG_LEVEL", "INFO").upper()
-
-
-async def _load_log_level_from_db() -> None:
-    """Hydrate the in-memory log level from the persisted setting, if any."""
-    global _log_level
-    async with get_db_connection() as db, db.execute(
-        "SELECT value FROM settings WHERE key = ?", (LOG_LEVEL_SETTING_KEY,)
-    ) as cursor:
-        row = await cursor.fetchone()
-    if row:
-        stored_value = row[0]
-        if stored_value not in LOG_LEVEL_CHOICES:
-            logger.warning(
-                "Ignoring invalid stored log level %r", stored_value
-            )
-            return
-        _log_level = stored_value
-        logging.getLogger("quadlet-manager").setLevel(_log_level)
-
-
-async def _persist_log_level(level: str) -> None:
-    """Persist the log level to the settings table, update the in-memory value, and apply it live."""
-    global _log_level
-    async with get_db_connection() as db:
-        await db.execute(
-            "INSERT INTO settings (key, value) VALUES (?, ?) "
-            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            (LOG_LEVEL_SETTING_KEY, level),
-        )
-        await db.commit()
-    _log_level = level
-    logging.getLogger("quadlet-manager").setLevel(level)
 
 
 # ── Login / Logout ────────────────────────────────────────
@@ -890,85 +845,6 @@ async def api_health_history(server_id: int, minutes: int = 60, role: str = Depe
 async def api_poll_health(role: str = Depends(get_current_user_role)):
     """Return the poll health tracker's current snapshot."""
     return JSONResponse(sync_engine.health_tracker.snapshot())
-
-
-# ── Admin Settings ─────────────────────────────────────────
-@router.get("/api/settings/session-duration", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
-async def settings_get_session_duration(
-    request: Request,
-    is_admin: bool = Depends(get_current_user_is_admin),
-):
-    if not is_admin:
-        return HTMLResponse(PERMISSION_DENIED_HTML, status_code=403)
-
-    return templates.TemplateResponse(request, SETTINGS_ADMIN_TEMPLATE, {
-        "current_seconds": auth._session_duration_seconds,
-        "duration_choices": SESSION_DURATION_LABELS,
-        "current_log_level": _log_level,
-        "log_level_choices": LOG_LEVEL_CHOICES,
-        "saved": False,
-    })
-
-
-@router.put("/api/settings/session-duration", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
-async def settings_update_session_duration(
-    request: Request,
-    session_duration_seconds: int = Form(...),
-    is_admin: bool = Depends(get_current_user_is_admin),
-):
-    if not is_admin:
-        raise HTTPException(status_code=403, detail=ADMIN_REQUIRED_DETAIL)
-
-    if session_duration_seconds not in SESSION_DURATION_CHOICES:
-        raise HTTPException(status_code=400, detail="Invalid session duration.")
-
-    await _persist_session_duration(session_duration_seconds)
-    return templates.TemplateResponse(request, SETTINGS_ADMIN_TEMPLATE, {
-        "current_seconds": auth._session_duration_seconds,
-        "duration_choices": SESSION_DURATION_LABELS,
-        "current_log_level": _log_level,
-        "log_level_choices": LOG_LEVEL_CHOICES,
-        "saved": True,
-    })
-
-
-@router.get("/api/settings/log-level", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
-async def settings_get_log_level(
-    request: Request,
-    is_admin: bool = Depends(get_current_user_is_admin),
-):
-    if not is_admin:
-        return HTMLResponse(PERMISSION_DENIED_HTML, status_code=403)
-
-    return templates.TemplateResponse(request, SETTINGS_ADMIN_TEMPLATE, {
-        "current_seconds": auth._session_duration_seconds,
-        "duration_choices": SESSION_DURATION_LABELS,
-        "current_log_level": _log_level,
-        "log_level_choices": LOG_LEVEL_CHOICES,
-        "saved": False,
-    })
-
-
-@router.put("/api/settings/log-level", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
-async def settings_update_log_level(
-    request: Request,
-    log_level: str = Form(...),
-    is_admin: bool = Depends(get_current_user_is_admin),
-):
-    if not is_admin:
-        raise HTTPException(status_code=403, detail=ADMIN_REQUIRED_DETAIL)
-
-    if log_level not in LOG_LEVEL_CHOICES:
-        raise HTTPException(status_code=400, detail="Invalid log level.")
-
-    await _persist_log_level(log_level)
-    return templates.TemplateResponse(request, SETTINGS_ADMIN_TEMPLATE, {
-        "current_seconds": auth._session_duration_seconds,
-        "duration_choices": SESSION_DURATION_LABELS,
-        "current_log_level": _log_level,
-        "log_level_choices": LOG_LEVEL_CHOICES,
-        "saved": True,
-    })
 
 
 # Only these types are checked before a delete: a volume or network unit stays
