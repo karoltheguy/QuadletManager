@@ -352,10 +352,10 @@ async def test_non_admin_editor_cannot_delete_server(mock_db, mock_list_servers,
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.users.get_db_connection')
 @pytest.mark.unit
 async def test_non_admin_editor_cannot_list_users(mock_db):
-    from api.routes import settings_list_users
+    from api.routers.users import settings_list_users
 
     response = await settings_list_users(
         request=MagicMock(),
@@ -366,10 +366,10 @@ async def test_non_admin_editor_cannot_list_users(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.users.get_db_connection')
 @pytest.mark.unit
 async def test_non_admin_editor_cannot_add_user(mock_db):
-    from api.routes import settings_add_user
+    from api.routers.users import settings_add_user
 
     request = MagicMock()
     with pytest.raises(HTTPException) as exc_info:
@@ -385,10 +385,10 @@ async def test_non_admin_editor_cannot_add_user(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.users.get_db_connection')
 @pytest.mark.unit
 async def test_non_admin_editor_cannot_update_user_role(mock_db):
-    from api.routes import settings_update_user_role
+    from api.routers.users import settings_update_user_role
 
     request = MagicMock()
     with pytest.raises(HTTPException) as exc_info:
@@ -403,10 +403,10 @@ async def test_non_admin_editor_cannot_update_user_role(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.users.get_db_connection')
 @pytest.mark.unit
 async def test_non_admin_editor_cannot_delete_user(mock_db):
-    from api.routes import settings_delete_user
+    from api.routers.users import settings_delete_user
 
     request = MagicMock()
     with pytest.raises(HTTPException) as exc_info:
@@ -590,12 +590,12 @@ async def test_save_valid_container_proceeds(mock_systemctl, mock_reload, mock_e
 
 
 @pytest.mark.asyncio
-@patch('api.routes.settings_list_users', new_callable=AsyncMock)
-@patch('api.routes.get_db_connection')
+@patch('api.routers.users.settings_list_users', new_callable=AsyncMock)
+@patch('api.routers.users.get_db_connection')
 @pytest.mark.unit
 async def test_admin_can_promote_user(mock_db, mock_list_users):
     from fastapi.responses import HTMLResponse
-    from api.routes import settings_toggle_admin
+    from api.routers.users import settings_toggle_admin
 
     mock_list_users.return_value = HTMLResponse("<table></table>")
 
@@ -610,7 +610,7 @@ async def test_admin_can_promote_user(mock_db, mock_list_users):
 
     request = MagicMock()
     request.cookies.get.return_value = None
-    with patch('api.routes._get_session', new_callable=AsyncMock, return_value={"username": "admin", "role": "editor", "is_admin": True}):
+    with patch('api.routers.users._get_session', new_callable=AsyncMock, return_value={"username": "admin", "role": "editor", "is_admin": True}):
         response = await settings_toggle_admin(
             request=request,
             user_id=2,
@@ -622,10 +622,10 @@ async def test_admin_can_promote_user(mock_db, mock_list_users):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.users.get_db_connection')
 @pytest.mark.unit
 async def test_admin_cannot_demote_self(mock_db):
-    from api.routes import settings_toggle_admin
+    from api.routers.users import settings_toggle_admin
 
     _select = _AioDualMock(fetchone_result=("admin",))
 
@@ -635,7 +635,7 @@ async def test_admin_cannot_demote_self(mock_db):
     mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
 
     request = MagicMock()
-    with patch('api.routes._get_session', new_callable=AsyncMock, return_value={"username": "admin", "role": "editor", "is_admin": True}):
+    with patch('api.routers.users._get_session', new_callable=AsyncMock, return_value={"username": "admin", "role": "editor", "is_admin": True}):
         response = await settings_toggle_admin(
             request=request,
             user_id=1,
@@ -647,10 +647,10 @@ async def test_admin_cannot_demote_self(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.users.get_db_connection')
 @pytest.mark.unit
 async def test_non_admin_cannot_toggle_admin(mock_db):
-    from api.routes import settings_toggle_admin
+    from api.routers.users import settings_toggle_admin
 
     request = MagicMock()
     with pytest.raises(HTTPException) as exc_info:
@@ -665,12 +665,12 @@ async def test_non_admin_cannot_toggle_admin(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.settings_list_users', new_callable=AsyncMock)
-@patch('api.routes.get_db_connection')
+@patch('api.routers.users.settings_list_users', new_callable=AsyncMock)
+@patch('api.routers.users.get_db_connection')
 @pytest.mark.unit
 async def test_admin_can_create_admin_user(mock_db, mock_list_users):
     from fastapi.responses import HTMLResponse
-    from api.routes import settings_add_user
+    from api.routers.users import settings_add_user
 
     mock_list_users.return_value = HTMLResponse("<table></table>")
 
@@ -680,7 +680,7 @@ async def test_admin_can_create_admin_user(mock_db, mock_list_users):
     mock_db.return_value.__aenter__.return_value = conn_mock
 
     request = MagicMock()
-    with patch('api.routes._get_session', new_callable=AsyncMock, return_value={"username": "admin", "role": "editor", "is_admin": True}):
+    with patch('api.routers.users._get_session', new_callable=AsyncMock, return_value={"username": "admin", "role": "editor", "is_admin": True}):
         response = await settings_add_user(
             request=request,
             username="newadmin",
