@@ -1,53 +1,76 @@
-from fastapi import APIRouter, Request, Depends, Form, File, HTTPException, UploadFile, WebSocket
-from fastapi.responses import HTMLResponse, StreamingResponse, RedirectResponse, JSONResponse, Response
-from typing import Annotated, Any, Optional
-from fastapi.templating import Jinja2Templates
-from starlette.requests import HTTPConnection
 import asyncio
 import hashlib
 import html
-import os
-from pathlib import Path
-from argon2 import PasswordHasher, exceptions
 import json
+import logging
+import os
 import re
 import secrets
 import shlex
 import time
+from pathlib import Path
+from typing import Annotated, Any, Optional
 
 import aiosqlite
-import core.database as db_module
-from core.database import get_db_connection
-from core import snippets
-from core.login_throttle import LoginThrottle
-from core.crypto import write_key_file, encrypt_private_key
-from core.host_keys import host_key_fingerprint, normalize_host_key
-from api.sockets import stream_logs_over_websocket, exec_terminal_over_websocket
-from services.ssh_manager import pool, SSHCommandError
-from services.quadlet_parser import validate_quadlet_syntax, QuadletValidationError
-from services.remote_fs import ensure_within_quadlet_dir, is_global_scope, quadlet_dir_for_scope, write_remote_file
-from services.systemd_manager import VALID_SCOPES, fetch_unit_states, is_managed_unit, systemctl_action, reload_and_restart
-from services.quadlet_validator import validate_remote
-from services import auto_update
-from services.image_update import container_image, pullable, pull_image
-import services.sync_engine as sync_engine
-from services.sync_engine import parse_mtime
-from core.events_manager import publisher
-from core.log_safety import log_safe
-from services.container_events import record_container_event, get_container_activity
-from services.quadlet_naming import base_name_of, unit_name_for, quadlet_type_of
-import logging
-from core.config_loader import global_config
-from core.version import get_version
+from argon2 import PasswordHasher, exceptions
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, WebSocket
+from fastapi.responses import (
+    HTMLResponse,
+    JSONResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
+)
+from itsdangerous import BadSignature, URLSafeTimedSerializer
+from starlette.requests import HTTPConnection
 
-from itsdangerous import URLSafeTimedSerializer, BadSignature
-import secrets
+import core.database as db_module
+import services.sync_engine as sync_engine
+from api.responses import (
+    ADMIN_REQUIRED_DETAIL,
+    AUTH_REDIRECT_RESPONSES,
+    EDITOR_PATH_CONFINED_RESPONSES,
+    INVALID_SCOPE,
+    PATH_CONFINED_RESPONSES,
+    PERMISSION_DENIED_HTML,
+    _log_error_ref,
+    _toast,
+)
+from api.sockets import exec_terminal_over_websocket, stream_logs_over_websocket
+from api.templating import templates
+from core import snippets
+from core.config_loader import global_config
+from core.crypto import encrypt_private_key, write_key_file
+from core.database import get_db_connection
+from core.events_manager import publisher
+from core.host_keys import host_key_fingerprint, normalize_host_key
+from core.log_safety import log_safe
+from core.login_throttle import LoginThrottle
+from core.version import get_version
+from services import auto_update
+from services.container_events import get_container_activity, record_container_event
+from services.image_update import container_image, pull_image, pullable
+from services.quadlet_naming import base_name_of, quadlet_type_of, unit_name_for
+from services.quadlet_parser import QuadletValidationError, validate_quadlet_syntax
+from services.quadlet_validator import validate_remote
+from services.remote_fs import (
+    ensure_within_quadlet_dir,
+    is_global_scope,
+    quadlet_dir_for_scope,
+    write_remote_file,
+)
+from services.ssh_manager import SSHCommandError, pool
+from services.sync_engine import parse_mtime
+from services.systemd_manager import (
+    VALID_SCOPES,
+    fetch_unit_states,
+    is_managed_unit,
+    reload_and_restart,
+    systemctl_action,
+)
 
 logger = logging.getLogger("quadlet-manager.routes")
 router = APIRouter()
-templates = Jinja2Templates(directory="templates")
-
-STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
 
 
 class AuthRedirect(Exception):
@@ -64,98 +87,6 @@ class AuthRedirect(Exception):
         self.location = location
 
 
-# Every route behind an auth dependency can answer this instead of running:
-# _get_session raises AuthRedirect to /login when the session cookie is missing or
-# unreadable, so the schema has to admit the redirect. The dicts below compose
-# off this one rather than restating the 303, which keeps the wording single-
-# sourced; tests/test_api_auth_sweep.py pins the code to the actual raise.
-AUTH_REDIRECT_RESPONSES: dict[int | str, dict[str, Any]] = {
-    303: {"description": "No valid session; redirect to /login"},
-}
-
-INVALID_SCOPE = "Invalid scope"
-
-# Documented responses for the routes that confine a caller-supplied path to the
-# scope's quadlet directory via ensure_within_quadlet_dir.
-PATH_CONFINED_RESPONSES: dict[int | str, dict[str, Any]] = {
-    **AUTH_REDIRECT_RESPONSES,
-    400: {"description": "Path is outside the quadlet directory for the given scope"},
-}
-
-# Same, for the ones that also require the editor role.
-EDITOR_PATH_CONFINED_RESPONSES: dict[int | str, dict[str, Any]] = {
-    **PATH_CONFINED_RESPONSES,
-    403: {"description": "Viewer role cannot modify files"},
-}
-
-
-def _asset_version(filename: str) -> int:
-    """Return the on-disk mtime (as an int) of a static asset, for cache-busting.
-
-    Missing files (e.g. a build-generated vendor asset not present in this
-    environment) degrade to an unversioned-but-stable ?v=0 rather than take
-    the whole page down; the value corrects itself to a real mtime once the
-    file exists.
-    """
-    try:
-        return int(os.path.getmtime(os.path.join(STATIC_DIR, filename)))
-    except OSError:
-        return 0
-
-
-STYLESHEETS = (
-    "tokens.css",
-    "base.css",
-    "layout.css",
-    "components.css",
-    "monitor.css",
-    "inspector.css",
-    "overview.css",
-    "editor.css",
-    "terminal.css",
-    "settings.css",
-    "tree.css",
-    "theme_customization.css",
-)
-
-
-def asset_url(filename: str) -> str:
-    """Return a cache-busted URL for a static asset, e.g. /static/main.js?v=1712345678.
-
-    Registered as a Jinja global so any template can version any static file
-    without the route having to pass a per-asset context key.
-    """
-    return f"/static/{filename}?v={_asset_version(filename)}"
-
-
-def module_import_map() -> dict:
-    """Import map for the app's ES modules, keyed @qm/<stem>.
-
-    Covers every module under static/modules/. quadlet_lint.js is not here:
-    only the editor frame imports it, through its own map (#602).
-
-    Module-to-module imports bypass the asset_url busting that template script
-    tags get, so without this a changed module could be served stale behind an
-    unchanged main.js.
-
-    Returns a mapping rather than a JSON string so the template can render it
-    with Jinja's `tojson`, which escapes `<` and `&` and needs no `|safe`.
-    """
-    modules_dir = os.path.join(STATIC_DIR, "modules")
-    imports = {}
-    if os.path.isdir(modules_dir):
-        for entry in sorted(os.listdir(modules_dir)):
-            if entry.endswith(".js"):
-                stem = entry[:-3]
-                imports[f"@qm/{stem}"] = f"/static/modules/{entry}?v={_asset_version(os.path.join('modules', entry))}"
-    return {"imports": imports}
-
-
-templates.env.globals["asset_url"] = asset_url
-templates.env.globals["module_import_map"] = module_import_map
-templates.env.globals["stylesheets"] = STYLESHEETS
-
-
 # Fire-and-forget tasks are parked here until they finish. The event loop only
 # keeps a weak reference to a running task, so a bare create_task() whose result
 # nobody stores can be garbage-collected mid-flight and silently never run.
@@ -168,23 +99,6 @@ def _spawn_background(coro) -> asyncio.Task:
     _background_tasks.add(task)
     task.add_done_callback(_background_tasks.discard)
     return task
-
-
-def _log_error_ref(prefix: str, exc: Exception) -> str:
-    """Log exc with a short random correlation id and return the id so the
-    same reference can be shown to the user without leaking exception detail."""
-    ref = secrets.token_hex(3)
-    logger.error(f"{prefix} (ref: {ref}): {exc}")
-    return ref
-
-
-def _toast(request: Request, color: str, message: str, status_output=None) -> HTMLResponse:
-    """Render the shared toast partial. Callers may set HX-Trigger on the result."""
-    return templates.TemplateResponse(request, "partials/toast.html", {
-        "color": color,
-        "message": message,
-        "status_output": status_output,
-    })
 
 # ── Session Configuration ─────────────────────────────────
 # Secret key for signing session cookies
@@ -210,9 +124,7 @@ LOG_LEVEL_CHOICES = ("DEBUG", "INFO", "WARNING")
 
 LOGIN_PATH = "/login"
 CHANGE_PASSWORD_PATH = "/change-password"
-ADMIN_REQUIRED_DETAIL = "Admin access required."
 LOGIN_TEMPLATE = "login.html"
-PERMISSION_DENIED_HTML = "<p class='text-muted'>Permission denied.</p>"
 SETTINGS_ADMIN_TEMPLATE = "partials/settings_admin.html"
 SELECT_USERNAME_BY_ID_SQL = "SELECT username FROM users WHERE id = ?"
 

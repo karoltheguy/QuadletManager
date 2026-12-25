@@ -34,7 +34,7 @@ def client():
 @pytest.mark.unit
 def test_asset_url_is_registered_as_a_jinja_global():
     """Verify that asset_url is registered as a global function in Jinja2 templates."""
-    from api.routes import templates
+    from api.templating import templates
 
     assert "asset_url" in templates.env.globals
 
@@ -42,7 +42,7 @@ def test_asset_url_is_registered_as_a_jinja_global():
 @pytest.mark.unit
 def test_asset_url_appends_mtime_for_any_static_file():
     """Verify asset_url returns /static/<name>?v=<mtime> for any static file."""
-    from api.routes import templates
+    from api.templating import templates
 
     asset_url = templates.env.globals["asset_url"]
     main_js_mtime = int(os.path.getmtime(MAIN_JS_PATH))

@@ -11,6 +11,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 import pytest
 
+from api import templating
 from main import app
 from tests.js_source import static_js_files
 
@@ -49,11 +50,10 @@ ALL_SHARED_NAMES = COLLECTION_NAMES + SCALAR_NAMES
 @pytest.mark.unit
 def test_import_map_is_registered_as_a_jinja_global():
     """Verify module_import_map is registered as a global in Jinja2 templates."""
-    import api.routes as routes
-    from api.routes import templates
+    from api.templating import templates
 
-    assert hasattr(routes, "module_import_map"), "module_import_map is not defined in api.routes"
-    from api.routes import module_import_map
+    assert hasattr(templating, "module_import_map"), "module_import_map is not defined in api.routes"
+    from api.templating import module_import_map
 
     assert templates.env.globals.get("module_import_map") is module_import_map
 
@@ -61,10 +61,9 @@ def test_import_map_is_registered_as_a_jinja_global():
 @pytest.mark.unit
 def test_import_map_maps_every_static_module_to_a_versioned_url():
     """Verify module_import_map() maps every static/modules/*.js file to a versioned URL and @qm/state."""
-    import api.routes as routes
 
-    assert hasattr(routes, "module_import_map"), "module_import_map is not defined in api.routes"
-    from api.routes import module_import_map
+    assert hasattr(templating, "module_import_map"), "module_import_map is not defined in api.routes"
+    from api.templating import module_import_map
 
     import_map = module_import_map()
     assert isinstance(import_map, dict), (

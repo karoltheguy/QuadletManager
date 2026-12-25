@@ -140,7 +140,7 @@ def _render_dashboard(is_admin: bool, user_role: str = 'editor') -> str:
     import os
     from types import SimpleNamespace
 
-    from api.routes import asset_url, module_import_map
+    from api.templating import asset_url, module_import_map
 
     template_dir = os.path.join(os.path.dirname(__file__), '..', 'templates')
     env = Environment(loader=FileSystemLoader(template_dir))
