@@ -12,7 +12,7 @@ def client():
 
 @pytest.mark.unit
 def test_api_quadlets_db_error(client):
-    with patch("api.routes.get_db_connection") as mock_conn:
+    with patch("api.routers.quadlets.get_db_connection") as mock_conn:
         mock_conn.side_effect = Exception("DB Error")
         
         response = client.get("/api/quadlets/1")
@@ -59,7 +59,7 @@ def test_api_reorder_servers_missing_servers(client):
 
 @pytest.mark.unit
 def test_api_file_db_error(client):
-    with patch("api.routes.get_db_connection") as mock_conn:
+    with patch("api.routers.quadlets.get_db_connection") as mock_conn:
         mock_conn.side_effect = Exception("DB Error")
         
         response = client.get("/api/file/1?path=/home/quadlet/.config/containers/systemd/myapp.container&scope=user&name=test")
@@ -70,7 +70,7 @@ def test_api_file_db_error(client):
 def test_api_file_pod_uses_type_suffixed_unit_name(client):
     # Issue #286: unit_name must be type-suffixed for pod quadlets, or the editor's
     # status widget, Start/Stop/Restart buttons, and reload_and_restart target the wrong unit.
-    with patch("api.routes.pool.execute_command", new_callable=AsyncMock) as mock_exec:
+    with patch("api.routers.quadlets.pool.execute_command", new_callable=AsyncMock) as mock_exec:
         mock_exec.return_value = "[Pod]\nPodName=web\n"
 
         response = client.get("/api/file/1?path=/home/quadlet/.config/containers/systemd/web.pod&scope=user&name=web.pod")
@@ -80,7 +80,7 @@ def test_api_file_pod_uses_type_suffixed_unit_name(client):
 
 @pytest.mark.unit
 def test_api_save_exception(client):
-    with patch("api.routes.pool.execute_command") as mock_exec:
+    with patch("api.routers.quadlets.pool.execute_command") as mock_exec:
         mock_exec.side_effect = Exception("SSH Error")
         response = client.post("/api/save", data={"server_id": 1, "file_path": "/home/quadlet/.config/containers/systemd/myapp", "scope": "user", "unit_name": "test", "content": "data"}, follow_redirects=False)
         assert response.status_code == 200
@@ -153,7 +153,7 @@ def test_api_activity_exception(client):
 
 @pytest.mark.unit
 def test_api_create_exception(client):
-    with patch("api.routes.pool.execute_command") as mock_exec:
+    with patch("api.routers.quadlets.pool.execute_command") as mock_exec:
         mock_exec.side_effect = Exception("Create Error")
         response = client.post("/api/create", data={"server_id": 1, "scope": "user", "type": "container", "name": "test"}, follow_redirects=False)
         assert response.status_code == 200
@@ -161,7 +161,7 @@ def test_api_create_exception(client):
 
 @pytest.mark.unit
 def test_api_save_exception_no_stack_trace_leak(client):
-    with patch("api.routes.pool.execute_command") as mock_exec:
+    with patch("api.routers.quadlets.pool.execute_command") as mock_exec:
         mock_exec.side_effect = Exception("SENTINEL_LEAK_/etc/secret/path")
         response = client.post("/api/save", data={"server_id": 1, "file_path": "/home/quadlet/.config/containers/systemd/myapp", "scope": "user", "unit_name": "test", "content": "data"}, follow_redirects=False)
         assert response.status_code == 200
@@ -170,7 +170,7 @@ def test_api_save_exception_no_stack_trace_leak(client):
 
 @pytest.mark.unit
 def test_api_create_exception_no_stack_trace_leak(client):
-    with patch("api.routes.pool.execute_command") as mock_exec:
+    with patch("api.routers.quadlets.pool.execute_command") as mock_exec:
         mock_exec.side_effect = Exception("SENTINEL_LEAK_/etc/secret/path")
         response = client.post("/api/create", data={"server_id": 1, "scope": "user", "type": "container", "name": "test"}, follow_redirects=False)
         assert response.status_code == 200
@@ -179,7 +179,7 @@ def test_api_create_exception_no_stack_trace_leak(client):
 
 @pytest.mark.unit
 def test_api_delete_exception_no_stack_trace_leak(client):
-    with patch("api.routes.pool.execute_command") as mock_exec:
+    with patch("api.routers.quadlets.pool.execute_command") as mock_exec:
         mock_exec.side_effect = Exception("SENTINEL_LEAK_/etc/secret/path")
         response = client.request(
             "DELETE",

@@ -53,10 +53,10 @@ def client():
 
 @pytest.mark.unit
 def test_save_success_sets_quadlet_saved_trigger(client):
-    with patch("api.routes.write_remote_file", new_callable=AsyncMock) as mock_write, \
-         patch("api.routes.reload_and_restart", new_callable=AsyncMock) as mock_reload, \
-         patch("api.routes.pool.execute_command", new_callable=AsyncMock) as mock_exec, \
-         patch("api.routes.get_db_connection") as mock_conn:
+    with patch("api.routers.quadlets.write_remote_file", new_callable=AsyncMock) as mock_write, \
+         patch("api.routers.quadlets.reload_and_restart", new_callable=AsyncMock) as mock_reload, \
+         patch("api.routers.quadlets.pool.execute_command", new_callable=AsyncMock) as mock_exec, \
+         patch("api.routers.quadlets.get_db_connection") as mock_conn:
         mock_write.return_value = None
         mock_reload.return_value = None
         mock_exec.return_value = "1234567890"

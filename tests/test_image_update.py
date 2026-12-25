@@ -193,7 +193,7 @@ async def test_file_without_a_pullable_image_is_refused_without_pulling(remote, 
 def _editor_pane(content, name="web.container", role="editor"):
     app.dependency_overrides[auth.get_current_user_role] = lambda: role
     try:
-        with patch("api.routes.pool.execute_command", new=_Remote(content)), \
+        with patch("api.routers.quadlets.pool.execute_command", new=_Remote(content)), \
              patch("core.config_loader.global_config.dev_auto_login", True), \
              TestClient(app) as client:
             response = client.get(

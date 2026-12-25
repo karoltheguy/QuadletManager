@@ -32,10 +32,10 @@ def _setup_server():
 def test_create_quadlet_bookkeeping(client):
     _setup_server()
 
-    with patch("api.routes.write_remote_file", new_callable=AsyncMock), \
-         patch("api.routes.pool.execute_command", new_callable=AsyncMock) as mock_exec, \
-         patch("api.routes.quadlet_dir_for_scope", new_callable=AsyncMock) as mock_dir, \
-         patch("api.routes.reload_and_restart", new_callable=AsyncMock):
+    with patch("api.routers.quadlets.write_remote_file", new_callable=AsyncMock), \
+         patch("api.routers.quadlets.pool.execute_command", new_callable=AsyncMock) as mock_exec, \
+         patch("api.routers.quadlets.quadlet_dir_for_scope", new_callable=AsyncMock) as mock_dir, \
+         patch("api.routers.quadlets.reload_and_restart", new_callable=AsyncMock):
 
         mock_exec.return_value = "1700000000"
         mock_dir.return_value = "/home/quadlet/.config/containers/systemd"
@@ -71,10 +71,10 @@ def test_create_quadlet_bookkeeping(client):
 def test_save_quadlet_new_file_bookkeeping(client):
     _setup_server()
 
-    with patch("api.routes.write_remote_file", new_callable=AsyncMock), \
-         patch("api.routes.pool.execute_command", new_callable=AsyncMock) as mock_exec, \
-         patch("api.routes.quadlet_dir_for_scope", new_callable=AsyncMock) as mock_dir, \
-         patch("api.routes.reload_and_restart", new_callable=AsyncMock):
+    with patch("api.routers.quadlets.write_remote_file", new_callable=AsyncMock), \
+         patch("api.routers.quadlets.pool.execute_command", new_callable=AsyncMock) as mock_exec, \
+         patch("api.routers.quadlets.quadlet_dir_for_scope", new_callable=AsyncMock) as mock_dir, \
+         patch("api.routers.quadlets.reload_and_restart", new_callable=AsyncMock):
 
         mock_exec.return_value = "1700000000"
         mock_dir.return_value = "/home/quadlet/.config/containers/systemd"
@@ -122,10 +122,10 @@ def test_save_quadlet_existing_file_bookkeeping(client):
 
     asyncio.run(_insert_existing())
 
-    with patch("api.routes.write_remote_file", new_callable=AsyncMock), \
-         patch("api.routes.pool.execute_command", new_callable=AsyncMock) as mock_exec, \
-         patch("api.routes.quadlet_dir_for_scope", new_callable=AsyncMock) as mock_dir, \
-         patch("api.routes.reload_and_restart", new_callable=AsyncMock):
+    with patch("api.routers.quadlets.write_remote_file", new_callable=AsyncMock), \
+         patch("api.routers.quadlets.pool.execute_command", new_callable=AsyncMock) as mock_exec, \
+         patch("api.routers.quadlets.quadlet_dir_for_scope", new_callable=AsyncMock) as mock_dir, \
+         patch("api.routers.quadlets.reload_and_restart", new_callable=AsyncMock):
 
         mock_exec.return_value = "1700000000"
         mock_dir.return_value = "/home/quadlet/.config/containers/systemd"
@@ -195,11 +195,11 @@ def test_db_bookkeeping_failure_returns_success_toast(client):
 
         yield FailOnWriteDB()
 
-    with patch("api.routes.write_remote_file", new_callable=AsyncMock), \
-         patch("api.routes.pool.execute_command", new_callable=AsyncMock) as mock_exec, \
-         patch("api.routes.quadlet_dir_for_scope", new_callable=AsyncMock) as mock_dir, \
-         patch("api.routes.reload_and_restart", new_callable=AsyncMock), \
-         patch("api.routes.get_db_connection", side_effect=_mock_db_fail_on_write):
+    with patch("api.routers.quadlets.write_remote_file", new_callable=AsyncMock), \
+         patch("api.routers.quadlets.pool.execute_command", new_callable=AsyncMock) as mock_exec, \
+         patch("api.routers.quadlets.quadlet_dir_for_scope", new_callable=AsyncMock) as mock_dir, \
+         patch("api.routers.quadlets.reload_and_restart", new_callable=AsyncMock), \
+         patch("api.routers.quadlets.get_db_connection", side_effect=_mock_db_fail_on_write):
 
         mock_exec.return_value = "1700000000"
         mock_dir.return_value = "/home/quadlet/.config/containers/systemd"

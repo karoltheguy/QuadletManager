@@ -1,6 +1,6 @@
 """Tests for the /api/validate/{server_id} endpoint (RED phase).
 
-These tests exercise api.routes.validate_quadlet directly by awaiting it
+These tests exercise api.routers.quadlets.validate_quadlet directly by awaiting it
 with kwargs, patching collaborators in the api.routes namespace, following
 the pattern established in tests/test_rbac.py.
 """
@@ -48,9 +48,9 @@ async def test_systemctl_status_returns_body_for_inactive_and_failed_units(mock_
 
 @pytest.mark.asyncio
 @pytest.mark.unit
-@patch('api.routes.validate_remote', new_callable=AsyncMock)
+@patch('api.routers.quadlets.validate_remote', new_callable=AsyncMock)
 async def test_validate_endpoint_happy_path(mock_validate_remote):
-    from api.routes import validate_quadlet
+    from api.routers.quadlets import validate_quadlet
 
     verdict = {"valid": True, "local_only": False, "issues": []}
     mock_validate_remote.return_value = verdict
@@ -76,9 +76,9 @@ async def test_validate_endpoint_happy_path(mock_validate_remote):
 
 @pytest.mark.asyncio
 @pytest.mark.unit
-@patch('api.routes.validate_remote', new_callable=AsyncMock)
+@patch('api.routers.quadlets.validate_remote', new_callable=AsyncMock)
 async def test_validate_endpoint_issues_propagate(mock_validate_remote):
-    from api.routes import validate_quadlet
+    from api.routers.quadlets import validate_quadlet
 
     verdict = {
         "valid": False,
@@ -101,9 +101,9 @@ async def test_validate_endpoint_issues_propagate(mock_validate_remote):
 
 @pytest.mark.asyncio
 @pytest.mark.unit
-@patch('api.routes.validate_remote', new_callable=AsyncMock)
+@patch('api.routers.quadlets.validate_remote', new_callable=AsyncMock)
 async def test_validate_endpoint_ssh_failure_returns_502(mock_validate_remote):
-    from api.routes import validate_quadlet
+    from api.routers.quadlets import validate_quadlet
 
     mock_validate_remote.side_effect = SSHCommandError("connection refused")
 
@@ -122,9 +122,9 @@ async def test_validate_endpoint_ssh_failure_returns_502(mock_validate_remote):
 
 @pytest.mark.asyncio
 @pytest.mark.unit
-@patch('api.routes.validate_remote', new_callable=AsyncMock)
+@patch('api.routers.quadlets.validate_remote', new_callable=AsyncMock)
 async def test_validate_endpoint_ssh_failure_no_stack_trace_leak(mock_validate_remote):
-    from api.routes import validate_quadlet
+    from api.routers.quadlets import validate_quadlet
 
     mock_validate_remote.side_effect = SSHCommandError("SENTINEL_LEAK_/etc/secret/path")
 
@@ -144,9 +144,9 @@ async def test_validate_endpoint_ssh_failure_no_stack_trace_leak(mock_validate_r
 
 @pytest.mark.asyncio
 @pytest.mark.unit
-@patch('api.routes.validate_remote', new_callable=AsyncMock)
+@patch('api.routers.quadlets.validate_remote', new_callable=AsyncMock)
 async def test_validate_endpoint_viewer_forbidden(mock_validate_remote):
-    from api.routes import validate_quadlet
+    from api.routers.quadlets import validate_quadlet
 
     mock_validate_remote.return_value = {"valid": True, "local_only": False, "issues": []}
 

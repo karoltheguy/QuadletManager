@@ -28,11 +28,11 @@ def _assert_execute_command_never_called_with(mock_execute, needle: str):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.quadlets.get_db_connection')
+@patch('api.routers.quadlets.pool.execute_command', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_delete_file_rejects_dotdot_traversal_before_running_rm(mock_execute, mock_db):
-    from api.routes import delete_file
+    from api.routers.quadlets import delete_file
 
     mock_execute.return_value = ""
     conn_mock = AsyncMock()
@@ -56,10 +56,10 @@ async def test_delete_file_rejects_dotdot_traversal_before_running_rm(mock_execu
 
 
 @pytest.mark.asyncio
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.quadlets.pool.execute_command', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_fetch_file_rejects_dotdot_traversal_before_running_cat(mock_execute):
-    from api.routes import fetch_file
+    from api.routers.quadlets import fetch_file
 
     mock_execute.return_value = "root:x:0:0::/root:/bin/bash"
 
@@ -80,12 +80,12 @@ async def test_fetch_file_rejects_dotdot_traversal_before_running_cat(mock_execu
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
-@patch('api.routes.reload_and_restart', new_callable=AsyncMock)
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.quadlets.get_db_connection')
+@patch('api.routers.quadlets.reload_and_restart', new_callable=AsyncMock)
+@patch('api.routers.quadlets.pool.execute_command', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_save_file_rejects_dotdot_traversal_before_writing(mock_execute, mock_reload, mock_db):
-    from api.routes import save_file
+    from api.routers.quadlets import save_file
 
     mock_execute.return_value = ""
     conn_mock = AsyncMock()
@@ -111,11 +111,11 @@ async def test_save_file_rejects_dotdot_traversal_before_writing(mock_execute, m
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.quadlets.get_db_connection')
+@patch('api.routers.quadlets.pool.execute_command', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_create_file_rejects_traversal_in_name_before_writing(mock_execute, mock_db):
-    from api.routes import create_new_quadlet
+    from api.routers.quadlets import create_new_quadlet
 
     mock_execute.return_value = "/home/test"
     mock_cursor = AsyncMock()

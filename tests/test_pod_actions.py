@@ -41,16 +41,16 @@ def _template_context(mock_template):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.quadlets.pool.execute_command', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_fetch_file_pod_passes_quadlet_type(mock_exec):
     """fetch_file must pass quadlet_type='pod' to the template for .pod files."""
-    from api.routes import fetch_file
+    from api.routers.quadlets import fetch_file
 
     mock_exec.return_value = "[Pod]\nNetwork=host\n"
     mock_request = MagicMock()
 
-    with patch('api.routes.templates.TemplateResponse') as mock_template:
+    with patch('api.routers.quadlets.templates.TemplateResponse') as mock_template:
         mock_template.return_value = MagicMock()
         await fetch_file(
             request=mock_request,
@@ -68,16 +68,16 @@ async def test_fetch_file_pod_passes_quadlet_type(mock_exec):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.quadlets.pool.execute_command', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_fetch_file_container_passes_quadlet_type(mock_exec):
     """fetch_file must pass quadlet_type='container' for .container files."""
-    from api.routes import fetch_file
+    from api.routers.quadlets import fetch_file
 
     mock_exec.return_value = "[Container]\nImage=nginx:latest\n"
     mock_request = MagicMock()
 
-    with patch('api.routes.templates.TemplateResponse') as mock_template:
+    with patch('api.routers.quadlets.templates.TemplateResponse') as mock_template:
         mock_template.return_value = MagicMock()
         await fetch_file(
             request=mock_request,

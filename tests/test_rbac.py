@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 @pytest.mark.asyncio
 @pytest.mark.unit
 async def test_viewer_cannot_save():
-    from api.routes import save_file
+    from api.routers.quadlets import save_file
 
     role = "viewer"
 
@@ -45,7 +45,7 @@ async def test_viewer_cannot_save():
 @pytest.mark.asyncio
 @pytest.mark.unit
 async def test_viewer_cannot_create():
-    from api.routes import create_new_quadlet
+    from api.routers.quadlets import create_new_quadlet
 
     role = "viewer"
 
@@ -107,12 +107,12 @@ async def test_viewer_cannot_systemctl_post():
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
-@patch('api.routes.reload_and_restart', new_callable=AsyncMock)
+@patch('api.routers.quadlets.get_db_connection')
+@patch('api.routers.quadlets.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.quadlets.reload_and_restart', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_editor_can_save(mock_reload, mock_execute, mock_db):
-    from api.routes import save_file
+    from api.routers.quadlets import save_file
 
     role = "editor"
     # execute_command is called for: 1) tee write, 2) stat -c %Y
@@ -138,11 +138,11 @@ async def test_editor_can_save(mock_reload, mock_execute, mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.quadlets.get_db_connection')
+@patch('api.routers.quadlets.pool.execute_command', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_editor_can_create(mock_execute, mock_db):
-    from api.routes import create_new_quadlet
+    from api.routers.quadlets import create_new_quadlet
 
     role = "editor"
     # First call resolves the remote $HOME; later calls (mkdir, tee) ignore the value.
@@ -523,12 +523,12 @@ async def test_editor_can_systemctl_post(mock_action):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.quadlets.pool.execute_command', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_save_invalid_container_returns_validation_error(mock_execute):
     """Saving a .container file with invalid content must return an error toast
     without calling execute_command (file must not be written)."""
-    from api.routes import save_file
+    from api.routers.quadlets import save_file
 
     invalid_content = "[Container]\n# Missing required Image key\nNetwork=host\n"
 
@@ -549,13 +549,13 @@ async def test_save_invalid_container_returns_validation_error(mock_execute):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
-@patch('api.routes.reload_and_restart', new_callable=AsyncMock)
+@patch('api.routers.quadlets.get_db_connection')
+@patch('api.routers.quadlets.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.quadlets.reload_and_restart', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_save_valid_container_proceeds(mock_reload, mock_execute, mock_db):
     """Saving a .container file with valid content must write the file."""
-    from api.routes import save_file
+    from api.routers.quadlets import save_file
 
     valid_content = "[Container]\nImage=nginx:latest\nNetwork=host\n"
     mock_execute.side_effect = ["", "1709827200\n"]

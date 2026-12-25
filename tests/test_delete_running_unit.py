@@ -12,7 +12,7 @@ import pytest
 from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 
-from api import routes
+from api.routers import quadlets
 from main import app
 from tests.accounts import create_user, query, submit_login
 
@@ -33,13 +33,13 @@ def client():
 @pytest.fixture
 def remote(monkeypatch):
     run = AsyncMock(return_value="")
-    monkeypatch.setattr(routes.pool, "execute_command", run)
+    monkeypatch.setattr(quadlets.pool, "execute_command", run)
     return run
 
 
 def _unit_states(monkeypatch, states=None, error=None):
     mock = AsyncMock(return_value=states or {}, side_effect=error)
-    monkeypatch.setattr(routes, "fetch_unit_states", mock)
+    monkeypatch.setattr(quadlets, "fetch_unit_states", mock)
     return mock
 
 
@@ -120,7 +120,7 @@ def test_rootless_unit_is_checked_in_user_scope(client, remote, monkeypatch):
 def test_unreadable_state_blocks_the_delete(client, remote, monkeypatch):
     path = f"{GLOBAL_DIR}/web.container"
     _track(path)
-    _unit_states(monkeypatch, error=routes.SSHCommandError("ssh failed", exit_status=255, stderr=""))
+    _unit_states(monkeypatch, error=quadlets.SSHCommandError("ssh failed", exit_status=255, stderr=""))
 
     response = _delete(client, path)
 
