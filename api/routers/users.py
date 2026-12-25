@@ -2,6 +2,7 @@
 
 import json
 
+import aiosqlite
 from argon2 import PasswordHasher
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
@@ -66,7 +67,7 @@ async def settings_add_user(
                 (username, password_hash, user_role, int(new_is_admin)),
             )
             await db.commit()
-        except Exception:
+        except aiosqlite.IntegrityError:
             return HTMLResponse(
                 "<p class='text-danger'>Username already exists.</p>",
                 status_code=409,
