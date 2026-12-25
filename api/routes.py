@@ -117,6 +117,36 @@ async def dashboard_view(
         "app_version": get_version(),
     })
 
+async def _overview_containers(db, server_id: int) -> list[dict]:
+    """Return the latest recorded state of each container on one server."""
+    async with db.execute(
+        """
+        SELECT h.container_name, MAX(h.is_running), MAX(h.health_status)
+        FROM container_health_history h
+        INNER JOIN (
+            SELECT container_name, MAX(recorded_at) AS max_ts
+            FROM container_health_history
+            WHERE server_id = ?
+            GROUP BY container_name
+        ) latest ON h.container_name = latest.container_name
+                AND h.recorded_at = latest.max_ts
+                AND h.server_id = ?
+        GROUP BY h.container_name
+        """,
+        (server_id, server_id),
+    ) as cursor:
+        container_rows = await cursor.fetchall()
+
+    containers: dict[str, dict] = {}
+    for name, is_running, health_status in container_rows:
+        containers.setdefault(name, {
+            "name": name,
+            "status": "running" if is_running else "stopped",
+            "health": health_status or "",
+        })
+    return list(containers.values())
+
+
 @router.get("/api/overview", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
 async def api_overview(request: Request, role: str = Depends(get_current_user_role)):
     """Return the fleet-level overview partial for HTMX polling."""
@@ -125,41 +155,13 @@ async def api_overview(request: Request, role: str = Depends(get_current_user_ro
 
         servers = []
         for server_id, server_name in server_rows:
-            async with db.execute(
-                """
-                SELECT h.container_name, MAX(h.is_running), MAX(h.health_status)
-                FROM container_health_history h
-                INNER JOIN (
-                    SELECT container_name, MAX(recorded_at) AS max_ts
-                    FROM container_health_history
-                    WHERE server_id = ?
-                    GROUP BY container_name
-                ) latest ON h.container_name = latest.container_name
-                        AND h.recorded_at = latest.max_ts
-                        AND h.server_id = ?
-                GROUP BY h.container_name
-                """,
-                (server_id, server_id),
-            ) as cursor:
-                container_rows = await cursor.fetchall()
-
-            seen_names: set[str] = set()
-            containers = []
-            for name, is_running, health_status in container_rows:
-                if name not in seen_names:
-                    seen_names.add(name)
-                    containers.append({
-                        "name": name,
-                        "status": "running" if is_running else "stopped",
-                        "health": health_status or "",
-                    })
+            containers = await _overview_containers(db, server_id)
             running = sum(1 for c in containers if c["status"] == "running")
-            stopped = sum(1 for c in containers if c["status"] == "stopped")
             servers.append({
                 "name": server_name,
                 "containers": containers,
                 "running": running,
-                "stopped": stopped,
+                "stopped": len(containers) - running,
             })
 
     total_servers = len(servers)
