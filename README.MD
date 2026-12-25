@@ -1,6 +1,6 @@
 <div align="center">
 
-# <img src="static/img/quadlet-manager-app-icon.svg" alt="" width="64" height="64" align="center"> QuadletManager
+# <img src="static/img/quadlet-manager-app-icon.svg" alt="" width="128" height="128" align="absmiddle"> QuadletManager
 
 ![Unit Tests](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/karoltheguy/QuadletManager/badges/unit.json)
 ![Integration Tests](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/karoltheguy/QuadletManager/badges/integration.json)
