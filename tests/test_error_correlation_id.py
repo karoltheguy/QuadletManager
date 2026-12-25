@@ -20,7 +20,7 @@ def client():
 @pytest.mark.unit
 def test_save_error_has_correlation_id_and_logs_exception(client, caplog):
     with caplog.at_level(logging.ERROR, logger="quadlet-manager.routes"):
-        with patch("api.routes.pool.execute_command") as mock_exec:
+        with patch("api.routers.quadlets.pool.execute_command") as mock_exec:
             mock_exec.side_effect = Exception(SENTINEL)
             response = client.post(
                 "/api/save",
@@ -40,7 +40,7 @@ def test_save_error_has_correlation_id_and_logs_exception(client, caplog):
 @pytest.mark.unit
 def test_create_error_has_correlation_id_and_logs_exception(client, caplog):
     with caplog.at_level(logging.ERROR, logger="quadlet-manager.routes"):
-        with patch("api.routes.pool.execute_command") as mock_exec:
+        with patch("api.routers.quadlets.pool.execute_command") as mock_exec:
             mock_exec.side_effect = Exception(SENTINEL)
             response = client.post(
                 "/api/create",
@@ -60,7 +60,7 @@ def test_create_error_has_correlation_id_and_logs_exception(client, caplog):
 @pytest.mark.unit
 def test_delete_error_has_correlation_id_and_logs_exception(client, caplog):
     with caplog.at_level(logging.ERROR, logger="quadlet-manager.routes"):
-        with patch("api.routes.pool.execute_command") as mock_exec:
+        with patch("api.routers.quadlets.pool.execute_command") as mock_exec:
             mock_exec.side_effect = Exception(SENTINEL)
             response = client.request(
                 "DELETE",
@@ -81,7 +81,7 @@ def test_delete_error_has_correlation_id_and_logs_exception(client, caplog):
 @pytest.mark.unit
 def test_validate_error_has_correlation_id_and_logs_exception(client, caplog):
     with caplog.at_level(logging.ERROR, logger="quadlet-manager.routes"):
-        with patch("api.routes.validate_remote") as mock_validate:
+        with patch("api.routers.quadlets.validate_remote") as mock_validate:
             mock_validate.side_effect = SSHCommandError(SENTINEL)
             response = client.post(
                 "/api/validate/1",
@@ -101,7 +101,7 @@ def test_validate_error_has_correlation_id_and_logs_exception(client, caplog):
 @pytest.mark.unit
 def test_systemctl_status_error_has_correlation_id_and_logs_exception(client, caplog):
     with caplog.at_level(logging.ERROR, logger="quadlet-manager.routes"):
-        with patch("api.routes.systemctl_action") as mock_action:
+        with patch("api.routers.units.systemctl_action") as mock_action:
             mock_action.side_effect = Exception(SENTINEL)
             response = client.get(
                 "/api/systemctl/status/1?unit=test&scope=user",
@@ -120,7 +120,7 @@ def test_systemctl_status_error_has_correlation_id_and_logs_exception(client, ca
 @pytest.mark.unit
 def test_save_error_correlation_id_is_random_per_request(client, caplog):
     with caplog.at_level(logging.ERROR, logger="quadlet-manager.routes"):
-        with patch("api.routes.pool.execute_command") as mock_exec:
+        with patch("api.routers.quadlets.pool.execute_command") as mock_exec:
             mock_exec.side_effect = Exception(SENTINEL)
             response1 = client.post(
                 "/api/save",

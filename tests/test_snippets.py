@@ -5,7 +5,7 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
-from api import routes
+from api import auth
 from core import database
 from main import app
 from tests.accounts import create_user, query, submit_login
@@ -24,7 +24,7 @@ def _restart():
 def client(monkeypatch):
     create_user("ed", role="editor")
     create_user("vi", role="viewer")
-    monkeypatch.setattr(routes.global_config, "dev_auto_login", False)
+    monkeypatch.setattr(auth.global_config, "dev_auto_login", False)
     with TestClient(app, follow_redirects=False) as test_client:
         yield test_client
 
@@ -33,7 +33,7 @@ def _as(client, username):
     client.cookies.clear()
     response = submit_login(client, username)
     assert response.status_code == 303, response.text
-    client.cookies.set(routes.COOKIE_NAME, response.cookies[routes.COOKIE_NAME])
+    client.cookies.set(auth.COOKIE_NAME, response.cookies[auth.COOKIE_NAME])
     return client
 
 

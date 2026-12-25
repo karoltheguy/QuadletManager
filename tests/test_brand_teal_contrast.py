@@ -17,12 +17,12 @@ import re
 
 import pytest
 
+from tests.api_source import read_api_source
 from tests.css_source import read_static_css
 
 REPO_ROOT = os.path.join(os.path.dirname(__file__), "..")
 LOGIN_PATH = os.path.join(REPO_ROOT, "templates", "login.html")
 CHANGE_PW_PATH = os.path.join(REPO_ROOT, "templates", "change_password.html")
-ROUTES_PATH = os.path.join(REPO_ROOT, "api", "routes.py")
 
 FOREGROUND_TOKENS = ("--brand-primary", "--text-accent", "--brand-hover")
 BACKGROUND_TOKENS = ("--bg-base", "--bg-surface", "--bg-element")
@@ -131,9 +131,9 @@ def _load_template_light_block(path: str) -> dict:
 
 
 def _load_routes_default_colors(dict_name: str) -> dict:
-    text = _read(ROUTES_PATH)
+    text = read_api_source()
     m = re.search(re.escape(dict_name) + r"\s*=\s*\{(.*?)\}", text, re.DOTALL)
-    assert m is not None, f"Could not find {dict_name} dict in api/routes.py"
+    assert m is not None, f"Could not find {dict_name} dict under api/"
     body = m.group(1)
     colors = {}
     for key, value in re.findall(r'"(\w+)"\s*:\s*"(#[0-9a-fA-F]{6})"', body):
@@ -241,7 +241,7 @@ def test_change_password_template_light_brand_primary_meets_wcag_aa(pair):
     )
 
 
-# ── api/routes.py _DEFAULT_COLORS_LIGHT ────────────────────────
+# ── api/routers/themes.py _DEFAULT_COLORS_LIGHT ────────────────────────
 
 _ROUTES_LIGHT_COLORS = _load_routes_default_colors("_DEFAULT_COLORS_LIGHT")
 _ROUTES_DARK_COLORS = _load_routes_default_colors("_DEFAULT_COLORS_DARK")
@@ -270,7 +270,7 @@ def test_routes_default_colors_light_brand_primary_meets_wcag_aa(pair):
     fg_name, fg_hex, bg_name, bg_hex = pair
     ratio = contrast_ratio(fg_hex, bg_hex)
     assert ratio >= WCAG_AA_MIN, (
-        f"[api/routes.py _DEFAULT_COLORS_LIGHT] {fg_name} ({fg_hex}) vs {bg_name} ({bg_hex}) "
+        f"[api/routers/themes.py _DEFAULT_COLORS_LIGHT] {fg_name} ({fg_hex}) vs {bg_name} ({bg_hex}) "
         f"contrast ratio {ratio:.2f} is below WCAG AA minimum {WCAG_AA_MIN}"
     )
 
@@ -321,7 +321,7 @@ def test_parsed_sources_yielded_expected_tokens():
     for key in _ROUTES_LIGHT_DICT_KEYS:
         assert key in _ROUTES_LIGHT_COLORS, (
             f"Expected key {key!r} not found in _DEFAULT_COLORS_LIGHT of "
-            f"{ROUTES_PATH} -- a rename likely broke parsing"
+            f"api/ -- a rename likely broke parsing"
         )
 
 
@@ -331,7 +331,7 @@ def test_parsed_sources_yielded_expected_tokens():
 # could drift to *different* (both individually passing) teals without any
 # test noticing. These tests pin the cross-source equality contract: the
 # prefers-color-scheme fallback, the standalone template blocks, and the
-# api/routes.py default palettes must all carry the same brand values as
+# api/routers/themes.py default palettes must all carry the same brand values as
 # the corresponding style.css token blocks.
 
 _LOCKSTEP_BRAND_TOKENS = ("--brand-primary", "--brand-hover", "--text-accent")
@@ -370,7 +370,7 @@ def test_routes_default_brand_primary_matches_style_css(dict_name, colors, block
     css_value = _STYLE_BLOCKS[block_name]["--brand-primary"]
     routes_value = colors.get("brand_primary")
     assert routes_value == css_value, (
-        f"[api/routes.py {dict_name}] brand_primary ({routes_value}) does not "
+        f"[api/routers/themes.py {dict_name}] brand_primary ({routes_value}) does not "
         f"match style.css {block_name} --brand-primary ({css_value})"
     )
 

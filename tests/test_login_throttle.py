@@ -13,11 +13,13 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
+from api.routers import auth_pages
 from api import routes
 from core.config_loader import AppConfig
 from core.login_throttle import LoginThrottle, account_key, account_threshold
 from main import app
 from tests.accounts import create_user, submit_login
+from tests.api_source import iter_api_routes
 
 MAX, WINDOW = 4, 60
 
@@ -184,7 +186,7 @@ def client():
     with patch("core.config_loader.global_config.dev_auto_login", False), \
             patch("core.config_loader.global_config.login_max_failures", MAX), \
             patch("core.config_loader.global_config.login_failure_window", WINDOW), \
-            patch("api.routes.asyncio.sleep", new_callable=AsyncMock) as sleep, \
+            patch("api.routers.auth_pages.asyncio.sleep", new_callable=AsyncMock) as sleep, \
             TestClient(app) as test_client:
         test_client.sleep = sleep
         yield test_client
@@ -238,7 +240,7 @@ def test_route_delays_a_repeatedly_failed_account(client, username):
     create_user("alice")
     threshold = account_threshold(MAX)
     for i in range(threshold + 1):
-        with patch("api.routes._login_client", return_value=f"10.0.0.{i}"):
+        with patch("api.routers.auth_pages._login_client", return_value=f"10.0.0.{i}"):
             submit_login(client, username, password="wrong")
     assert [call.args[0] for call in client.sleep.await_args_list] == [1]
 
@@ -253,7 +255,7 @@ def test_route_zero_disables_throttling(client):
 
 @pytest.mark.unit
 def test_login_documents_429():
-    login = next(r for r in routes.router.routes if getattr(r, "path", "") == "/login" and "POST" in r.methods)
+    login = next(r for r in iter_api_routes(routes.router) if r.path == "/login" and "POST" in r.methods)
     assert 429 in login.responses
 
 
@@ -262,7 +264,7 @@ def test_client_key_without_a_peer():
     class _Request:
         client = None
 
-    assert routes._login_client(_Request()) == "unknown"
+    assert auth_pages._login_client(_Request()) == "unknown"
 
 
 @pytest.mark.unit
@@ -279,7 +281,7 @@ def test_a_concurrent_burst_cannot_exceed_the_limit():
     with patch("core.config_loader.global_config.dev_auto_login", False), \
             patch("core.config_loader.global_config.login_max_failures", MAX), \
             patch("core.config_loader.global_config.login_failure_window", WINDOW), \
-            patch("api.routes.asyncio.sleep", new_callable=AsyncMock):
+            patch("api.routers.auth_pages.asyncio.sleep", new_callable=AsyncMock):
         statuses = asyncio.run(_burst())
 
     assert statuses.count(401) == MAX

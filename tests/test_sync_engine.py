@@ -853,7 +853,7 @@ async def test_check_quadlets_publishes_poll_health_after_three_failures(
 @pytest.mark.unit
 async def test_api_poll_health_returns_tracker_snapshot():
     """api_poll_health() returns JSON equal to health_tracker.snapshot()."""
-    from api.routes import api_poll_health
+    from api.routers.overview import api_poll_health
     from services.sync_engine import health_tracker
 
     response = await api_poll_health(role="admin")

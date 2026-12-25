@@ -3,8 +3,8 @@ import logging
 import pytest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
+from api.routers import app_settings
 from main import app
-import api.routes as api_routes
 from tests.accounts import login as _login, query
 
 
@@ -18,9 +18,9 @@ def client():
 @pytest.fixture(autouse=True)
 def reset_log_level():
     """Log level is cached in-process; keep tests isolated from each other."""
-    original = api_routes._log_level
+    original = app_settings._log_level
     yield
-    api_routes._log_level = original
+    app_settings._log_level = original
 
 
 @pytest.mark.unit
@@ -31,7 +31,7 @@ async def test_load_log_level_ignores_invalid_stored_value():
     logger = logging.getLogger("quadlet-manager")
     original_level = logger.level
 
-    await api_routes._load_log_level_from_db()
+    await app_settings._load_log_level_from_db()
 
     assert logger.level == original_level
 

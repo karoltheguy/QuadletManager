@@ -1,7 +1,7 @@
 """
 Tests for the static/style.css sheet split (issues #450, #453, #454, #455).
 
-templates/dashboard.html emits one <link> per entry in api.routes.STYLESHEETS,
+templates/dashboard.html emits one <link> per entry in api.templating.STYLESHEETS,
 each cache-busted with ?v=<mtime> via the asset_url() Jinja global. The split ran
 over four issues and retired static/style.css entirely: tokens.css first, then
 base, layout and components, then the view panes, then the leaf sheets, with
@@ -69,7 +69,7 @@ def test_dashboard_html_links_tokens_css_with_mtime(client):
 def test_dashboard_tokens_css_link_precedes_every_other_sheet(client):
     """In rendered dashboard HTML, /static/tokens.css must appear before every
     other stylesheet, since every one of them consumes the tokens."""
-    from api.routes import STYLESHEETS
+    from api.templating import STYLESHEETS
 
     response = client.get("/")
     assert response.status_code == 200
@@ -119,7 +119,7 @@ def test_only_tokens_css_defines_the_split_tokens():
     var(--density-panel-padding) references, so this asserts on the declaration
     form and the selector rather than on the bare property name.
     """
-    from api.routes import STYLESHEETS
+    from api.templating import STYLESHEETS
 
     for sheet in STYLESHEETS:
         if sheet == "tokens.css":
@@ -160,7 +160,7 @@ def test_stylesheets_constant_declares_the_split_sheets_in_order():
     #174 split insert further sheets after components.css, and pinning the exact
     tuple here would fail every one of them for no reason.
     """
-    from api.routes import STYLESHEETS
+    from api.templating import STYLESHEETS
 
     sheets = list(STYLESHEETS)
     ordered = ["tokens.css", "base.css", "layout.css", "components.css"]
@@ -215,7 +215,7 @@ def test_stylesheets_constant_declares_the_view_pane_sheets_in_order():
     test_stylesheets_constant_declares_the_split_sheets_in_order: #455 inserts
     four more sheets after overview.css.
     """
-    from api.routes import STYLESHEETS
+    from api.templating import STYLESHEETS
 
     sheets = list(STYLESHEETS)
     ordered = ["tokens.css", "layout.css", "components.css", "monitor.css",
@@ -266,7 +266,7 @@ def test_stylesheets_constant_declares_the_remaining_sheets_in_order():
     """terminal.css must precede settings.css, and theme_customization.css must come last
     of the four, because .terminal-shell-select is declared in both terminal and settings
     regions and the reduced-motion block must override the animations it disables."""
-    from api.routes import STYLESHEETS
+    from api.templating import STYLESHEETS
 
     sheets = list(STYLESHEETS)
     ordered = ["overview.css", "terminal.css", "settings.css", "tree.css",

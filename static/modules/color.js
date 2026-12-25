@@ -2,7 +2,7 @@
  * Pure colour maths helpers with no DOM access, making them directly testable under node.
  */
 
-// WCAG contrast helpers (mirrors api/routes.py's _linearize / _relative_luminance /
+// WCAG contrast helpers (mirrors api/routers/themes.py's _linearize / _relative_luminance /
 // _contrast_ratio / _on_primary_for, see lines ~1285-1322). These must stay in
 // exact result-parity with the Python implementation -- see
 // tests/test_theme_preview_on_primary.py's parity assertion over a shared color

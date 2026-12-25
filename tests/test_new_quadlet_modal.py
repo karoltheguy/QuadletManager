@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.quadlets.get_db_connection')
 @pytest.mark.unit
 async def test_modal_does_not_use_onsubmit(mock_db):
     """The form must NOT use an `onsubmit` handler that removes the modal
@@ -29,7 +29,7 @@ async def test_modal_does_not_use_onsubmit(mock_db):
     `data-after-request="dismiss-modal"`, which the delegated
     htmx:afterRequest dispatcher acts on only *after* the request
     completes."""
-    from api.routes import new_file_modal
+    from api.routers.quadlets import new_file_modal
 
     # Fake DB returning one server
     mock_cursor = AsyncMock()
@@ -43,7 +43,7 @@ async def test_modal_does_not_use_onsubmit(mock_db):
     request = MagicMock()
     request.cookies = {}
 
-    with patch('api.routes.get_current_user_role', return_value="editor"):
+    with patch('api.routers.quadlets.get_current_user_role', return_value="editor"):
         response = await new_file_modal(request=request, role="editor")
 
     body = response.body.decode()
@@ -67,13 +67,13 @@ async def test_modal_does_not_use_onsubmit(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
-@patch('api.routes.pool.execute_command', new_callable=AsyncMock)
+@patch('api.routers.quadlets.get_db_connection')
+@patch('api.routers.quadlets.pool.execute_command', new_callable=AsyncMock)
 @pytest.mark.unit
 async def test_create_endpoint_returns_reload_trigger(mock_execute, mock_db):
     """After creating a file, the response must include the HX-Trigger
     header so the file tree reloads and shows the new file."""
-    from api.routes import create_new_quadlet
+    from api.routers.quadlets import create_new_quadlet
 
     # First call resolves the remote $HOME; later calls (mkdir, tee) ignore the value.
     mock_execute.return_value = "/home/test"
@@ -114,11 +114,11 @@ def _make_db_mock(servers):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.quadlets.get_db_connection')
 @pytest.mark.unit
 async def test_modal_preselects_server_when_server_id_provided(mock_db):
     """When server_id is passed as a query param, the matching option is pre-selected."""
-    from api.routes import new_file_modal
+    from api.routers.quadlets import new_file_modal
 
     mock_db.return_value = _make_db_mock([(1, "alpha"), (2, "beta")])
 
@@ -134,11 +134,11 @@ async def test_modal_preselects_server_when_server_id_provided(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.quadlets.get_db_connection')
 @pytest.mark.unit
 async def test_modal_no_preselect_when_server_id_omitted(mock_db):
     """When server_id is not provided, no option is forcibly pre-selected."""
-    from api.routes import new_file_modal
+    from api.routers.quadlets import new_file_modal
 
     mock_db.return_value = _make_db_mock([(1, "alpha"), (2, "beta")])
 
@@ -152,11 +152,11 @@ async def test_modal_no_preselect_when_server_id_omitted(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.get_db_connection')
 @pytest.mark.unit
 async def test_servers_list_shows_new_btn_for_editor(mock_db):
     """Editor role gets a + button on each server row with correct title/aria-label."""
-    from api.routes import api_servers
+    from api.routers.servers import api_servers
 
     mock_db.return_value = _make_db_mock([(3, "my-server")])
 
@@ -172,11 +172,11 @@ async def test_servers_list_shows_new_btn_for_editor(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.get_db_connection')
 @pytest.mark.unit
 async def test_servers_list_hides_new_btn_for_viewer(mock_db):
     """Viewer role must not see the + button."""
-    from api.routes import api_servers
+    from api.routers.servers import api_servers
 
     mock_db.return_value = _make_db_mock([(3, "my-server")])
 

@@ -13,7 +13,7 @@ import asyncssh
 import pytest
 from fastapi.testclient import TestClient
 
-from api.routes import pool
+from services.ssh_manager import pool
 from core.host_keys import host_key_fingerprint, normalize_host_key
 from main import app
 from tests.accounts import query

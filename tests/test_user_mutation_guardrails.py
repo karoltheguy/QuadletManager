@@ -9,7 +9,7 @@ Covers:
 - The role `<select>` in the same template deliberately does NOT get an
   `hx-confirm` — only the admin toggle is considered high-stakes enough
   to warrant one.
-- api/routes.py's `settings_update_user_role` and `settings_toggle_admin`
+- api/routers/users.py's `settings_update_user_role` and `settings_toggle_admin`
   endpoints each set an `HX-Trigger` response header carrying a
   `user-updated` event (with a `message` field) on the success path, so
   the client can surface a confirmation toast.
@@ -23,12 +23,12 @@ import re
 
 import pytest
 
+from tests.api_source import read_api_source
 from tests.js_source import read_static_js
 
 SETTINGS_USERS_HTML_PATH = os.path.join(
     os.path.dirname(__file__), "..", "templates", "partials", "settings_users.html"
 )
-ROUTES_PY_PATH = os.path.join(os.path.dirname(__file__), "..", "api", "routes.py")
 TOAST_JS_PATH = os.path.join(
     os.path.dirname(__file__), "..", "static", "modules", "toast.js"
 )
@@ -36,11 +36,6 @@ TOAST_JS_PATH = os.path.join(
 
 def _settings_users_html():
     with open(SETTINGS_USERS_HTML_PATH, encoding="utf-8") as f:
-        return f.read()
-
-
-def _routes_py():
-    with open(ROUTES_PY_PATH, encoding="utf-8") as f:
         return f.read()
 
 
@@ -145,17 +140,17 @@ class TestSettingsUsersRoleSelectNoHxConfirm:
 
 
 # =============================================================================
-# api/routes.py: HX-Trigger user-updated header on success
+# api/routers/users.py: HX-Trigger user-updated header on success
 # =============================================================================
 
 
 class TestRoutesPyUserUpdatedTrigger:
     def setup_method(self):
-        self.src = _routes_py()
+        self.src = read_api_source()
 
     def _function_region(self, def_marker):
         start = self.src.find(def_marker)
-        assert start != -1, f"expected to locate {def_marker!r} in routes.py"
+        assert start != -1, f"expected to locate {def_marker!r} under api/"
         next_decorator = self.src.find("@router.", start)
         assert next_decorator != -1, (
             f"expected another @router. decorator following {def_marker!r} "

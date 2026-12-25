@@ -20,7 +20,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-import api.routes as api_routes
+from api import auth
 from main import app
 from services.remote_fs import is_global_scope
 from services.ssh_manager import pool
@@ -68,8 +68,8 @@ def _editor_client() -> TestClient:
     # Called more than once per test, so the account may already exist.
     existing = query("SELECT id FROM users WHERE username = 'alice'")
     user_id = existing[0][0] if existing else create_user("alice", role="editor")
-    cookie = api_routes._create_session_cookie(user_id, 0)
-    client.cookies.set(api_routes.COOKIE_NAME, cookie)
+    cookie = auth._create_session_cookie(user_id, 0)
+    client.cookies.set(auth.COOKIE_NAME, cookie)
     return client
 
 

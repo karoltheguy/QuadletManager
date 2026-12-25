@@ -10,7 +10,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from fastapi.testclient import TestClient
 
-from api import routes
+from api.routers import auth_pages
 from main import app
 from tests.accounts import create_user, submit_login
 
@@ -44,14 +44,14 @@ def _verify_calls(client, username):
 def test_dummy_hash_is_a_real_argon2_hash():
     # An invalid hash fails in microseconds with InvalidHashError: no KDF runs.
     with pytest.raises(VerifyMismatchError):
-        PasswordHasher().verify(routes._DUMMY_PASSWORD_HASH, "anything")
+        PasswordHasher().verify(auth_pages._DUMMY_PASSWORD_HASH, "anything")
 
 
 @pytest.mark.unit
 def test_unknown_username_runs_a_full_verify(client):
     response, outcomes = _verify_calls(client, "nobody")
 
-    assert outcomes == [(routes._DUMMY_PASSWORD_HASH, VerifyMismatchError)]
+    assert outcomes == [(auth_pages._DUMMY_PASSWORD_HASH, VerifyMismatchError)]
     assert response.status_code == 401
 
 

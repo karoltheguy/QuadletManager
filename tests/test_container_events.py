@@ -232,10 +232,10 @@ async def test_systemctl_action_records_stem_not_full_unit_name():
 
     mock_request = MagicMock()
 
-    with patch("api.routes.systemctl_action", side_effect=fake_systemctl), \
-         patch("api.routes.record_container_event", side_effect=fake_record), \
-         patch("api.routes._get_session", side_effect=fake_get_session):
-        from api.routes import api_systemctl_post
+    with patch("api.routers.units.systemctl_action", side_effect=fake_systemctl), \
+         patch("api.routers.units.record_container_event", side_effect=fake_record), \
+         patch("api.routers.units._get_session", side_effect=fake_get_session):
+        from api.routers.units import api_systemctl_post
         await api_systemctl_post(
             request=mock_request,
             server_id=1,
@@ -262,8 +262,8 @@ async def test_get_activity_route_caps_limit():
         captured_limit["value"] = limit
         return []
 
-    with patch("api.routes.get_container_activity", side_effect=fake_get_container_activity):
-        from api.routes import get_activity
+    with patch("api.routers.overview.get_container_activity", side_effect=fake_get_container_activity):
+        from api.routers.overview import get_activity
         await get_activity(server_id=1, container="nginx", limit=999999, role="viewer")
 
     assert captured_limit["value"] <= 100, (

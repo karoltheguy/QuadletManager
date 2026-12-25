@@ -12,7 +12,9 @@ from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from api import routes
+from api.routers import units
+from api.routers import websockets
+from api import auth
 from services import systemd_manager
 from main import app
 from tests.accounts import create_user, query, submit_login
@@ -30,7 +32,7 @@ def client():
 @pytest.fixture
 def systemctl(monkeypatch):
     mock = AsyncMock(return_value="● web.service - active")
-    monkeypatch.setattr(routes, "systemctl_action", mock)
+    monkeypatch.setattr(units, "systemctl_action", mock)
     return mock
 
 
@@ -41,7 +43,7 @@ def stream(monkeypatch):
         await websocket.send_text("streaming")
 
     mock = AsyncMock(side_effect=_stream)
-    monkeypatch.setattr(routes, "stream_logs_over_websocket", mock)
+    monkeypatch.setattr(websockets, "stream_logs_over_websocket", mock)
     return mock
 
 
@@ -56,9 +58,9 @@ def _manage(file_name, scope="global"):
 def _login(client, role):
     username = f"test-{role}"  # "viewer" and "admin" are seeded accounts
     create_user(username, role=role)
-    cookie = submit_login(client, username).cookies[routes.COOKIE_NAME]
+    cookie = submit_login(client, username).cookies[auth.COOKIE_NAME]
     client.cookies.clear()
-    return {"Cookie": f"{routes.COOKIE_NAME}={cookie}"}
+    return {"Cookie": f"{auth.COOKIE_NAME}={cookie}"}
 
 
 def _status(client, headers, unit, scope="global"):

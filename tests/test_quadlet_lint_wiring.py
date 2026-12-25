@@ -173,7 +173,7 @@ def test_dashboard_has_no_inline_module_script():
 def test_import_map_exposes_quadlet_lint_only_to_the_frame():
     """The dashboard's import map no longer offers @qm/quadlet_lint (#602);
     the frame's one-entry map (templates/embed_editor.html) does."""
-    from api.routes import module_import_map
+    from api.templating import module_import_map
 
     assert "@qm/quadlet_lint" not in module_import_map()["imports"]
     with open(os.path.join(BASE_DIR, "templates", "embed_editor.html"), encoding="utf-8") as f:

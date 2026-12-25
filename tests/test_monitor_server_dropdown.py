@@ -25,9 +25,9 @@ def _mock_servers(mock_db, rows):
 
 @pytest.mark.asyncio
 @pytest.mark.unit
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.get_db_connection')
 async def test_servers_options_returns_placeholder_then_every_server(mock_db):
-    from api.routes import api_servers_options
+    from api.routers.servers import api_servers_options
 
     _mock_servers(mock_db, [(3, "prod"), (1, "staging")])
 
@@ -42,10 +42,10 @@ async def test_servers_options_returns_placeholder_then_every_server(mock_db):
 
 @pytest.mark.asyncio
 @pytest.mark.unit
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.get_db_connection')
 async def test_servers_options_orders_by_position(mock_db):
     """The dropdown must list servers in the same order as the Navigator."""
-    from api.routes import api_servers_options
+    from api.routers.servers import api_servers_options
 
     conn_mock = _mock_servers(mock_db, [])
     await api_servers_options(request=MagicMock())
@@ -56,10 +56,10 @@ async def test_servers_options_orders_by_position(mock_db):
 
 @pytest.mark.asyncio
 @pytest.mark.unit
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.get_db_connection')
 async def test_servers_options_escapes_the_server_name(mock_db):
     """Server names are free text, so they cannot go into HTML unescaped."""
-    from api.routes import api_servers_options
+    from api.routers.servers import api_servers_options
 
     _mock_servers(mock_db, [(1, '<img src=x onerror="alert(1)">')])
 
@@ -71,9 +71,9 @@ async def test_servers_options_escapes_the_server_name(mock_db):
 
 @pytest.mark.asyncio
 @pytest.mark.unit
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.get_db_connection')
 async def test_servers_options_with_no_servers_returns_only_the_placeholder(mock_db):
-    from api.routes import api_servers_options
+    from api.routers.servers import api_servers_options
 
     _mock_servers(mock_db, [])
 

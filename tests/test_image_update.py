@@ -8,7 +8,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
-from api import routes
+from api.routers import units
+from api import auth
 from main import app
 from services.image_update import container_image, pull_image, pullable
 from services.ssh_manager import SSHCommandError
@@ -80,19 +81,19 @@ class _Remote:
 @pytest.fixture
 def remote():
     fake = _Remote()
-    with patch("api.routes.pool.execute_command", new=fake):
+    with patch("api.routers.units.pool.execute_command", new=fake):
         yield fake
 
 
 @pytest.fixture
 def events():
-    with patch("api.routes._get_session", new_callable=AsyncMock, return_value={"username": "ed"}), \
-         patch("api.routes.record_container_event", new_callable=AsyncMock) as record:
+    with patch("api.routers.units._get_session", new_callable=AsyncMock, return_value={"username": "ed"}), \
+         patch("api.routers.units.record_container_event", new_callable=AsyncMock) as record:
         yield record
 
 
 async def _update(path=GLOBAL_PATH, scope="global", role="editor"):
-    return await routes.api_update_image(request=MagicMock(), server_id=1, path=path, scope=scope, role=role)
+    return await units.api_update_image(request=MagicMock(), server_id=1, path=path, scope=scope, role=role)
 
 
 @pytest.mark.asyncio
@@ -190,9 +191,9 @@ async def test_file_without_a_pullable_image_is_refused_without_pulling(remote, 
 # ── Button ───────────────────────────────────────────────────────────────────
 
 def _editor_pane(content, name="web.container", role="editor"):
-    app.dependency_overrides[routes.get_current_user_role] = lambda: role
+    app.dependency_overrides[auth.get_current_user_role] = lambda: role
     try:
-        with patch("api.routes.pool.execute_command", new=_Remote(content)), \
+        with patch("api.routers.quadlets.pool.execute_command", new=_Remote(content)), \
              patch("core.config_loader.global_config.dev_auto_login", True), \
              TestClient(app) as client:
             response = client.get(
@@ -200,7 +201,7 @@ def _editor_pane(content, name="web.container", role="editor"):
                 params={"path": f"/etc/containers/systemd/{name}", "scope": "global", "name": name},
             )
     finally:
-        app.dependency_overrides.pop(routes.get_current_user_role, None)
+        app.dependency_overrides.pop(auth.get_current_user_role, None)
     assert response.status_code == 200
     return response.text
 

@@ -32,7 +32,7 @@ def _database_template(tmp_path_factory):
 def _reset_login_throttle():
     """Every TestClient comes from the same address, so failed logins in one
     test would otherwise count against the next (#597)."""
-    from api.routes import login_throttle
+    from api.routers.auth_pages import login_throttle
     login_throttle.reset()
     yield
     login_throttle.reset()

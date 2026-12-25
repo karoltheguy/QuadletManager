@@ -96,7 +96,7 @@ async def test_schema_idempotent_on_second_init(fresh_db):
 @pytest.mark.unit
 async def test_ensure_default_theme_seeds_once(fresh_db):
     """Calling _ensure_default_theme(user_id=1) must insert exactly one row."""
-    from api.routes import _ensure_default_theme
+    from api.routers.themes import _ensure_default_theme
 
     await _ensure_default_theme(user_id=1)
 
@@ -112,7 +112,7 @@ async def test_ensure_default_theme_seeds_once(fresh_db):
 @pytest.mark.unit
 async def test_ensure_default_theme_is_idempotent(fresh_db):
     """Calling _ensure_default_theme() twice must still yield exactly one row."""
-    from api.routes import _ensure_default_theme
+    from api.routers.themes import _ensure_default_theme
 
     await _ensure_default_theme(user_id=1)
     await _ensure_default_theme(user_id=1)
@@ -129,7 +129,7 @@ async def test_ensure_default_theme_is_idempotent(fresh_db):
 @pytest.mark.unit
 async def test_ensure_default_theme_is_active(fresh_db):
     """The seeded default theme must have is_active=1 and mode_preference='auto'."""
-    from api.routes import _ensure_default_theme
+    from api.routers.themes import _ensure_default_theme
 
     await _ensure_default_theme(user_id=1)
 
@@ -151,7 +151,7 @@ async def test_ensure_default_theme_is_active(fresh_db):
 @pytest.mark.unit
 async def test_get_current_user_id_returns_correct_id(fresh_db):
     """get_current_user_id returns the numeric id for a known username."""
-    from api.routes import get_current_user_id
+    from api.auth import get_current_user_id
 
     result = await get_current_user_id(username="admin")
     assert result == 1, f"Expected id=1 for admin, got {result}"
@@ -161,7 +161,7 @@ async def test_get_current_user_id_returns_correct_id(fresh_db):
 @pytest.mark.unit
 async def test_get_current_user_id_viewer(fresh_db):
     """get_current_user_id returns id=2 for the seeded viewer user."""
-    from api.routes import get_current_user_id
+    from api.auth import get_current_user_id
 
     result = await get_current_user_id(username="viewer")
     assert result == 2, f"Expected id=2 for viewer, got {result}"
@@ -172,7 +172,7 @@ async def test_get_current_user_id_viewer(fresh_db):
 async def test_get_current_user_id_missing_user_raises_404(fresh_db):
     """get_current_user_id raises HTTP 404 for an unknown username."""
     from fastapi import HTTPException
-    from api.routes import get_current_user_id
+    from api.auth import get_current_user_id
 
     with pytest.raises(HTTPException) as exc_info:
         await get_current_user_id(username="ghost")
@@ -194,7 +194,7 @@ def _mock_request():
 async def test_create_theme_unique_name_per_user(fresh_db):
     """Duplicate theme name for same user → 409."""
     from fastapi import HTTPException
-    from api.routes import settings_create_theme
+    from api.routers.themes import settings_create_theme
 
     now = int(_time.time())
     async with aiosqlite.connect(fresh_db) as db:
@@ -217,7 +217,7 @@ async def test_create_theme_unique_name_per_user(fresh_db):
 @pytest.mark.unit
 async def test_create_theme_copy_from_existing(fresh_db):
     """New theme with copy_from inherits light/dark overrides from source."""
-    from api.routes import settings_create_theme
+    from api.routers.themes import settings_create_theme
 
     now = int(_time.time())
     light = _json.dumps({"bg_base": "#aabbcc"})
@@ -253,7 +253,7 @@ async def test_create_theme_copy_from_existing(fresh_db):
 @pytest.mark.unit
 async def test_put_colors_allowlist_drops_unknown_keys(fresh_db):
     """PUT /colors silently drops keys outside the 8-key allowlist; DB row stays clean."""
-    from api.routes import settings_update_theme_colors
+    from api.routers.themes import settings_update_theme_colors
 
     now = int(_time.time())
     async with aiosqlite.connect(fresh_db) as db:
@@ -294,7 +294,7 @@ async def test_put_colors_allowlist_drops_unknown_keys(fresh_db):
 async def test_put_colors_rejects_invalid_hex(fresh_db):
     """PUT /colors with invalid hex values → 422."""
     from fastapi import HTTPException
-    from api.routes import settings_update_theme_colors
+    from api.routers.themes import settings_update_theme_colors
 
     now = int(_time.time())
     async with aiosqlite.connect(fresh_db) as db:
@@ -321,7 +321,7 @@ async def test_put_colors_rejects_invalid_hex(fresh_db):
 @pytest.mark.unit
 async def test_activate_clears_others(fresh_db):
     """After POST activate, exactly one is_active=1 row exists for that user."""
-    from api.routes import settings_activate_theme
+    from api.routers.themes import settings_activate_theme
 
     now = int(_time.time())
     async with aiosqlite.connect(fresh_db) as db:
@@ -357,7 +357,7 @@ async def test_activate_clears_others(fresh_db):
 @pytest.mark.unit
 async def test_reset_clears_one_mode_only(fresh_db):
     """POST /reset?mode=light zeroes light_overrides_json but leaves dark_overrides_json unchanged."""
-    from api.routes import settings_reset_theme
+    from api.routers.themes import settings_reset_theme
 
     now = int(_time.time())
     light = _json.dumps({"bg_base": "#ffffff"})
@@ -391,7 +391,7 @@ async def test_reset_clears_one_mode_only(fresh_db):
 async def test_delete_active_blocked(fresh_db):
     """DELETE on the active theme → 400 with a non-empty error message."""
     from fastapi import HTTPException
-    from api.routes import settings_delete_theme
+    from api.routers.themes import settings_delete_theme
 
     now = int(_time.time())
     async with aiosqlite.connect(fresh_db) as db:
@@ -418,7 +418,7 @@ async def test_delete_active_blocked(fresh_db):
 async def test_cross_user_isolation(fresh_db):
     """User B's requests against user A's theme ID return 404 (no existence leak)."""
     from fastapi import HTTPException
-    from api.routes import settings_delete_theme, settings_activate_theme
+    from api.routers.themes import settings_delete_theme, settings_activate_theme
 
     now = int(_time.time())
     async with aiosqlite.connect(fresh_db) as db:
@@ -448,7 +448,7 @@ async def test_cross_user_isolation(fresh_db):
 @pytest.mark.unit
 async def test_active_css_shape(fresh_db):
     """GET active.css returns text/css; contains :root[data-theme="light"] only when light overrides exist."""
-    from api.routes import settings_active_css
+    from api.routers.themes import settings_active_css
 
     now = int(_time.time())
     light = _json.dumps({"bg_base": "#aabbcc"})
@@ -475,7 +475,7 @@ async def test_active_css_shape(fresh_db):
 @pytest.mark.unit
 async def test_dashboard_route_includes_active_theme_context(fresh_db):
     """GET / must render qm-theme-overrides style block in the page body."""
-    from api.routes import load_active_theme, _ensure_default_theme
+    from api.routers.themes import load_active_theme, _ensure_default_theme
 
     await _ensure_default_theme(user_id=1)
     theme = await load_active_theme(user_id=1)
@@ -493,7 +493,7 @@ async def test_dashboard_route_includes_active_theme_context(fresh_db):
 async def test_dashboard_route_emits_light_override_selector_when_set(fresh_db):
     """load_active_theme returns light overrides that were saved for the active theme."""
     import json as _j
-    from api.routes import load_active_theme, _ensure_default_theme
+    from api.routers.themes import load_active_theme, _ensure_default_theme
 
     await _ensure_default_theme(user_id=1)
 

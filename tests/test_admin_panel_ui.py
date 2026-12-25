@@ -19,15 +19,15 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 
 
 @pytest.mark.asyncio
-@patch('api.routes._ensure_default_theme', new_callable=AsyncMock)
-@patch('api.routes.load_active_theme', new_callable=AsyncMock,
+@patch('api.routers.themes._ensure_default_theme', new_callable=AsyncMock)
+@patch('api.routers.themes.load_active_theme', new_callable=AsyncMock,
        return_value={"mode_pref": "auto", "light": {}, "dark": {}})
-@patch('api.routes.get_current_user_is_admin', return_value=True)
-@patch('api.routes.get_current_user_role', return_value='editor')
+@patch('api.routers.overview.get_current_user_is_admin', return_value=True)
+@patch('api.routers.overview.get_current_user_role', return_value='editor')
 @pytest.mark.unit
 async def test_dashboard_view_passes_is_admin_true(mock_role, mock_admin, mock_load, mock_ensure):
     """dashboard_view must include is_admin=True for admin sessions."""
-    from api.routes import dashboard_view
+    from api.routers.overview import dashboard_view
 
     captured = {}
 
@@ -37,7 +37,7 @@ async def test_dashboard_view_passes_is_admin_true(mock_role, mock_admin, mock_l
         return HTMLResponse("<html></html>")
 
     request = MagicMock()
-    with patch('api.routes.templates.TemplateResponse', side_effect=fake_response):
+    with patch('api.routers.overview.templates.TemplateResponse', side_effect=fake_response):
         await dashboard_view(
             request=request,
             role='editor',
@@ -51,13 +51,13 @@ async def test_dashboard_view_passes_is_admin_true(mock_role, mock_admin, mock_l
 
 
 @pytest.mark.asyncio
-@patch('api.routes._ensure_default_theme', new_callable=AsyncMock)
-@patch('api.routes.load_active_theme', new_callable=AsyncMock,
+@patch('api.routers.themes._ensure_default_theme', new_callable=AsyncMock)
+@patch('api.routers.themes.load_active_theme', new_callable=AsyncMock,
        return_value={"mode_pref": "auto", "light": {}, "dark": {}})
 @pytest.mark.unit
 async def test_dashboard_view_passes_is_admin_false(mock_load, mock_ensure):
     """dashboard_view must include is_admin=False for non-admin sessions."""
-    from api.routes import dashboard_view
+    from api.routers.overview import dashboard_view
 
     captured = {}
 
@@ -67,7 +67,7 @@ async def test_dashboard_view_passes_is_admin_false(mock_load, mock_ensure):
         return HTMLResponse("<html></html>")
 
     request = MagicMock()
-    with patch('api.routes.templates.TemplateResponse', side_effect=fake_response):
+    with patch('api.routers.overview.templates.TemplateResponse', side_effect=fake_response):
         await dashboard_view(
             request=request,
             role='viewer',
@@ -86,11 +86,11 @@ async def test_dashboard_view_passes_is_admin_false(mock_load, mock_ensure):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.get_db_connection')
 @pytest.mark.unit
 async def test_settings_list_servers_includes_is_admin_in_context(mock_db):
     """settings_list_servers must pass is_admin to the template context."""
-    from api.routes import settings_list_servers
+    from api.routers.servers import settings_list_servers
 
     class _FetchAllMock:
         def __await__(self):
@@ -118,7 +118,7 @@ async def test_settings_list_servers_includes_is_admin_in_context(mock_db):
         from fastapi.responses import HTMLResponse
         return HTMLResponse("<html></html>")
 
-    with patch('api.routes.templates.TemplateResponse', side_effect=fake_response):
+    with patch('api.routers.servers.templates.TemplateResponse', side_effect=fake_response):
         await settings_list_servers(
             request=MagicMock(),
             role='editor',
@@ -140,7 +140,7 @@ def _render_dashboard(is_admin: bool, user_role: str = 'editor') -> str:
     import os
     from types import SimpleNamespace
 
-    from api.routes import asset_url, module_import_map
+    from api.templating import asset_url, module_import_map
 
     template_dir = os.path.join(os.path.dirname(__file__), '..', 'templates')
     env = Environment(loader=FileSystemLoader(template_dir))

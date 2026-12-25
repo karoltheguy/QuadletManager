@@ -25,7 +25,7 @@ def test_code_quality_pylint():
         "services/systemd_manager.py",
         "scripts/script_ssh.py",
         "services/sync_engine.py",
-        "api/routes.py",
+        "api/",
         "scripts/import_servers.py",
         "tests/",
     ]

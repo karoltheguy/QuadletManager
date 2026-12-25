@@ -541,7 +541,7 @@ async def test_fetch_server_stats_publishes_null_units_when_any_scope_unmeasured
 @patch("services.stats_engine.record_container_event", new_callable=AsyncMock)
 async def test_record_unit_events_emits_failure_on_transition_to_failed(mock_record):
     """A unit entering the failed state must be recorded as a durable
-    `failure` event keyed by the quadlet stem, matching how `api/routes.py`
+    `failure` event keyed by the quadlet stem, matching how `api/routers/units.py`
     already keys user-initiated events.
 
     The event must also record which scope the unit came from, since the

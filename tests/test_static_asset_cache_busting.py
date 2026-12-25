@@ -40,10 +40,10 @@ def test_dashboard_static_assets_carry_mtime_cache_buster(client):
     """The rendered dashboard HTML must reference main.js and every stylesheet
     with a ?v=<mtime> query string matching the real file's mtime on disk.
 
-    The stylesheets come from api.routes.STYLESHEETS rather than a hardcoded
+    The stylesheets come from api.templating.STYLESHEETS rather than a hardcoded
     name, so the #174 sheet split cannot silently drop one out of this guard.
     """
-    from api.routes import STYLESHEETS
+    from api.templating import STYLESHEETS
 
     main_js_mtime = int(os.path.getmtime(MAIN_JS_PATH))
 

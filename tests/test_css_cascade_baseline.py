@@ -9,7 +9,7 @@ blocks. They assert only that the set of rule blocks is unchanged, i.e. nothing 
 lost, duplicated, or rewritten during a move.
 
 The contract requires:
-1. `STYLESHEETS` constant in `api.routes` is an importable, ordered list/tuple of stylesheet
+1. `STYLESHEETS` constant in `api.templating` is an importable, ordered list/tuple of stylesheet
    names starting with 'tokens.css'.
 2. The rendered dashboard HTML links every stylesheet in `STYLESHEETS` in declared order.
 3. The baseline fixture `tests/fixtures/css_cascade_baseline.txt` exists on disk.
@@ -46,7 +46,7 @@ def client():
 def test_stylesheets_constant_is_importable_and_ordered():
     """Assert STYLESHEETS is a non-empty list or tuple of str, that every entry ends with '.css',
     and that STYLESHEETS[0] == 'tokens.css'."""
-    from api.routes import STYLESHEETS
+    from api.templating import STYLESHEETS
 
     assert isinstance(STYLESHEETS, (list, tuple)), (
         f"Expected STYLESHEETS to be a list or tuple, got {type(STYLESHEETS).__name__}"
@@ -65,7 +65,7 @@ def test_dashboard_links_every_stylesheet_in_declared_order(client):
     """Render GET '/' with the client. For each name in STYLESHEETS, assert the substring
     f'/static/{name}?v=' appears in response.text. Then assert the positions of those substrings
     within response.text are strictly increasing, so the rendered link order matches STYLESHEETS."""
-    from api.routes import STYLESHEETS
+    from api.templating import STYLESHEETS
 
     response = client.get("/")
     assert response.status_code == 200
@@ -103,7 +103,7 @@ def test_rule_blocks_match_the_committed_baseline():
     Assert collections.Counter(live_blocks) == collections.Counter(fixture_lines).
     On failure the message must name how many blocks are only in the live CSS and how many are
     only in the fixture, and show up to 3 examples of each truncated to 120 characters."""
-    from api.routes import STYLESHEETS
+    from api.templating import STYLESHEETS
 
     fixture_path = os.path.join(REPO_ROOT, "tests", "fixtures", "css_cascade_baseline.txt")
     with open(fixture_path, "r", encoding="utf-8") as f:

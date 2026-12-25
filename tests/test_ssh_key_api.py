@@ -37,10 +37,10 @@ class _AioDualMock:
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.keys.get_db_connection')
 @pytest.mark.unit
 async def test_non_admin_cannot_list_keys(mock_db):
-    from api.routes import api_list_keys
+    from api.routers.keys import api_list_keys
 
     response = await api_list_keys(
         request=MagicMock(),
@@ -50,10 +50,10 @@ async def test_non_admin_cannot_list_keys(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.keys.get_db_connection')
 @pytest.mark.unit
 async def test_admin_can_list_keys(mock_db):
-    from api.routes import api_list_keys
+    from api.routers.keys import api_list_keys
 
     _select = _AioDualMock(fetchall_result=[(1, "my-key"), (2, "deploy-key")])
 
@@ -78,11 +78,11 @@ async def test_admin_can_list_keys(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
-@patch('api.routes.encrypt_private_key', return_value=b'encrypted')
+@patch('api.routers.keys.get_db_connection')
+@patch('api.routers.keys.encrypt_private_key', return_value=b'encrypted')
 @pytest.mark.unit
 async def test_non_admin_cannot_add_key(mock_encrypt, mock_db):
-    from api.routes import api_add_key
+    from api.routers.keys import api_add_key
 
     request = MagicMock()
     with pytest.raises(HTTPException) as exc_info:
@@ -97,13 +97,13 @@ async def test_non_admin_cannot_add_key(mock_encrypt, mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.api_list_keys', new_callable=AsyncMock)
-@patch('api.routes.get_db_connection')
-@patch('api.routes.encrypt_private_key', return_value=b'encrypted')
+@patch('api.routers.keys.api_list_keys', new_callable=AsyncMock)
+@patch('api.routers.keys.get_db_connection')
+@patch('api.routers.keys.encrypt_private_key', return_value=b'encrypted')
 @pytest.mark.unit
 async def test_admin_can_add_key_by_paste(mock_encrypt, mock_db, mock_list):
     from fastapi.responses import HTMLResponse
-    from api.routes import api_add_key
+    from api.routers.keys import api_add_key
 
     mock_list.return_value = HTMLResponse("<table></table>")
 
@@ -125,13 +125,13 @@ async def test_admin_can_add_key_by_paste(mock_encrypt, mock_db, mock_list):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.api_list_keys', new_callable=AsyncMock)
-@patch('api.routes.get_db_connection')
-@patch('api.routes.encrypt_private_key', return_value=b'encrypted')
+@patch('api.routers.keys.api_list_keys', new_callable=AsyncMock)
+@patch('api.routers.keys.get_db_connection')
+@patch('api.routers.keys.encrypt_private_key', return_value=b'encrypted')
 @pytest.mark.unit
 async def test_admin_can_add_key_by_file_upload(mock_encrypt, mock_db, mock_list):
     from fastapi.responses import HTMLResponse
-    from api.routes import api_add_key
+    from api.routers.keys import api_add_key
 
     mock_list.return_value = HTMLResponse("<table></table>")
 
@@ -156,12 +156,12 @@ async def test_admin_can_add_key_by_file_upload(mock_encrypt, mock_db, mock_list
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
-@patch('api.routes.encrypt_private_key', return_value=b'encrypted')
+@patch('api.routers.keys.get_db_connection')
+@patch('api.routers.keys.encrypt_private_key', return_value=b'encrypted')
 @pytest.mark.unit
 async def test_add_key_requires_key_content(mock_encrypt, mock_db):
     """POST with no paste and no file must return 400."""
-    from api.routes import api_add_key
+    from api.routers.keys import api_add_key
 
     request = MagicMock()
     with pytest.raises(HTTPException) as exc_info:
@@ -181,10 +181,10 @@ async def test_add_key_requires_key_content(mock_encrypt, mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.keys.get_db_connection')
 @pytest.mark.unit
 async def test_non_admin_cannot_delete_key(mock_db):
-    from api.routes import api_delete_key
+    from api.routers.keys import api_delete_key
 
     request = MagicMock()
     with pytest.raises(HTTPException) as exc_info:
@@ -197,12 +197,12 @@ async def test_non_admin_cannot_delete_key(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.api_list_keys', new_callable=AsyncMock)
-@patch('api.routes.get_db_connection')
+@patch('api.routers.keys.api_list_keys', new_callable=AsyncMock)
+@patch('api.routers.keys.get_db_connection')
 @pytest.mark.unit
 async def test_admin_can_delete_key(mock_db, mock_list):
     from fastapi.responses import HTMLResponse
-    from api.routes import api_delete_key
+    from api.routers.keys import api_delete_key
 
     mock_list.return_value = HTMLResponse("<table></table>")
 
@@ -224,11 +224,11 @@ async def test_admin_can_delete_key(mock_db, mock_list):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.keys.get_db_connection')
 @pytest.mark.unit
 async def test_delete_key_in_use_returns_409(mock_db):
     """Deleting a key that is still referenced by a server must return 409."""
-    from api.routes import api_delete_key
+    from api.routers.keys import api_delete_key
 
     _check = _AioDualMock(fetchone_result=(2,))   # 2 servers reference this key
 

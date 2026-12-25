@@ -3,25 +3,21 @@ Tests for passing file content to the editor via the DOM instead of JS template 
 (Issue #467).
 
 These assert wiring that does not exist yet -- templates/partials/editor_pane.html
-currently interpolates safe_content into a JavaScript template literal, and api/routes.py
+currently interpolates safe_content into a JavaScript template literal, and api/routers/quadlets.py
 still computes safe_content with manual backtick escaping. This is the RED phase of a
 TDD cycle: all tests below are expected to fail until DOM transport is implemented.
 """
 import os
 import pytest
 
+from tests.api_source import read_api_source
+
 BASE_DIR = os.path.join(os.path.dirname(__file__), "..")
 EDITOR_PANE_HTML_PATH = os.path.join(BASE_DIR, "templates", "partials", "editor_pane.html")
-ROUTES_PY_PATH = os.path.join(BASE_DIR, "api", "routes.py")
 
 
 def _editor_pane_html():
     with open(EDITOR_PANE_HTML_PATH, encoding="utf-8") as f:
-        return f.read()
-
-
-def _routes_py():
-    with open(ROUTES_PY_PATH, encoding="utf-8") as f:
         return f.read()
 
 
@@ -73,13 +69,13 @@ def test_editor_pane_does_not_interpolate_content_into_javascript():
 
 @pytest.mark.unit
 def test_fetch_file_route_no_longer_escapes_content_for_javascript():
-    """Verify that api/routes.py does not escape content or define safe_content."""
-    code = _routes_py()
+    """Verify that no module under api/ escapes content or defines safe_content."""
+    code = read_api_source()
     assert "safe_content" not in code, (
-        "Expected api/routes.py to not define or pass 'safe_content' in template context, "
+        "Expected api/ to not define or pass 'safe_content' in template context, "
         "as raw content is passed to the DOM directly."
     )
     assert r".replace('`', '\\`')" not in code, (
-        "Expected api/routes.py to not contain the hand-rolled JS template literal escaping "
+        "Expected api/ to not contain the hand-rolled JS template literal escaping "
         "chain `.replace('`', '\\\\`')`."
     )

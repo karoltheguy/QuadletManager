@@ -151,12 +151,12 @@ answers:
 | `podman stats --no-stream --format json <names>` | yes | `services/stats_engine.py:331` |
 | `systemctl show <units> --property=...` | **no** | `services/systemd_manager.py:99`, `services/stats_engine.py:288` |
 | `find /etc/containers/systemd -type f -maxdepth 1` | **no** | `services/tree_scanner.py:51` |
-| `cat <path>` | **no** | `api/routes.py:571` |
-| `stat -c %Y <path>` | **no** | `api/routes.py:625`, `services/sync_engine.py:123` |
-| `mkdir -p /etc/containers/systemd` | **no** | `api/routes.py:796` |
-| `rm -f <path>` | **no** | `api/routes.py:1675` |
+| `cat <path>` | **no** | `api/routers/quadlets.py` |
+| `stat -c %Y <path>` | **no** | `api/routers/quadlets.py`, `services/sync_engine.py:123` |
+| `mkdir -p /etc/containers/systemd` | **no** | `api/routers/quadlets.py` |
+| `rm -f <path>` | **no** | `api/routers/quadlets.py` |
 | `podman ps --format json` | **no** | `services/stats_engine.py:231` |
-| `podman pod start/stop/restart <pod>` | **no** | `api/routes.py:733` |
+| `podman pod start/stop/restart <pod>` | **no** | `api/routers/units.py` |
 
 So a server set up strictly by the book has a global scope that cannot list its
 quadlets, open one, save one, create one, delete one, report unit state, or show
@@ -217,11 +217,10 @@ e2e-test.volume     -> e2e-test-volume.service
 e2e-test.network    -> e2e-test-network.service
 ```
 
-`api/routes.py` `fetch_file` calls it for every type and passes the result to
+`api/routers/quadlets.py` `fetch_file` calls it for every type and passes the result to
 the editor pane as both `unit_name` and the `status_url`. So for a `.volume`,
 `.network` or `.pod`, the editor's status widget queries a unit that does not
-exist. (Check the line number before citing it; it was `routes.py:573` on
-2026-07-31.)
+exist.
 
 `services/stats_engine.py` already sidesteps this by only mapping `.container`,
 with a comment explaining why, so the fix should not regress stats.
