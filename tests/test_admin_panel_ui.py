@@ -86,11 +86,11 @@ async def test_dashboard_view_passes_is_admin_false(mock_load, mock_ensure):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.get_db_connection')
 @pytest.mark.unit
 async def test_settings_list_servers_includes_is_admin_in_context(mock_db):
     """settings_list_servers must pass is_admin to the template context."""
-    from api.routes import settings_list_servers
+    from api.routers.servers import settings_list_servers
 
     class _FetchAllMock:
         def __await__(self):
@@ -118,7 +118,7 @@ async def test_settings_list_servers_includes_is_admin_in_context(mock_db):
         from fastapi.responses import HTMLResponse
         return HTMLResponse("<html></html>")
 
-    with patch('api.routes.templates.TemplateResponse', side_effect=fake_response):
+    with patch('api.routers.servers.templates.TemplateResponse', side_effect=fake_response):
         await settings_list_servers(
             request=MagicMock(),
             role='editor',

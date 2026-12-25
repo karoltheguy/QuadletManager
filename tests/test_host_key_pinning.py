@@ -249,7 +249,7 @@ async def test_strict_mode_refuses_unpinned_host_without_connecting():
 @pytest.mark.unit
 async def test_repin_endpoint_requires_admin():
     from fastapi import HTTPException
-    from api.routes import settings_repin_server_host_key
+    from api.routers.servers import settings_repin_server_host_key
 
     mock_request = MagicMock()
     with pytest.raises(HTTPException) as exc_info:
@@ -265,7 +265,8 @@ async def test_repin_endpoint_requires_admin():
 @pytest.mark.asyncio
 @pytest.mark.unit
 async def test_repin_endpoint_clears_stored_key_and_pool_entry_for_admin():
-    from api.routes import settings_repin_server_host_key, pool
+    from api.routers.servers import settings_repin_server_host_key
+    from api.routes import pool
 
     pool.connections[1] = MagicMock()
 
@@ -306,7 +307,7 @@ async def test_repin_endpoint_clears_stored_key_and_pool_entry_for_admin():
     db_ctx_mgr.__aenter__ = AsyncMock(return_value=conn_mock)
     db_ctx_mgr.__aexit__ = AsyncMock(return_value=False)
 
-    with patch("api.routes.get_db_connection", return_value=db_ctx_mgr):
+    with patch("api.routers.servers.get_db_connection", return_value=db_ctx_mgr):
         response = await settings_repin_server_host_key(
             request=MagicMock(),
             server_id=1,

@@ -152,11 +152,11 @@ async def test_modal_no_preselect_when_server_id_omitted(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.get_db_connection')
 @pytest.mark.unit
 async def test_servers_list_shows_new_btn_for_editor(mock_db):
     """Editor role gets a + button on each server row with correct title/aria-label."""
-    from api.routes import api_servers
+    from api.routers.servers import api_servers
 
     mock_db.return_value = _make_db_mock([(3, "my-server")])
 
@@ -172,11 +172,11 @@ async def test_servers_list_shows_new_btn_for_editor(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.get_db_connection')
 @pytest.mark.unit
 async def test_servers_list_hides_new_btn_for_viewer(mock_db):
     """Viewer role must not see the + button."""
-    from api.routes import api_servers
+    from api.routers.servers import api_servers
 
     mock_db.return_value = _make_db_mock([(3, "my-server")])
 

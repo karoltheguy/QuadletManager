@@ -33,7 +33,7 @@ def test_api_reorder_servers_invalid_order_content(client):
 
 @pytest.mark.unit
 def test_api_reorder_servers_missing_servers(client):
-    with patch("api.routes.get_db_connection") as mock_conn:
+    with patch("api.routers.servers.get_db_connection") as mock_conn:
         mock_db = AsyncMock()
         mock_cursor = AsyncMock()
         mock_cursor.fetchall.return_value = [(1,), (2,)]

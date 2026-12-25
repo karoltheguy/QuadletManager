@@ -196,12 +196,12 @@ class _AioDualMock:
 
 
 @pytest.mark.asyncio
-@patch('api.routes.settings_list_servers', new_callable=AsyncMock)
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.settings_list_servers', new_callable=AsyncMock)
+@patch('api.routers.servers.get_db_connection')
 @pytest.mark.unit
 async def test_add_server_triggers_navigator_refresh(mock_db, mock_list_servers):
     from fastapi.responses import HTMLResponse
-    from api.routes import settings_add_server
+    from api.routers.servers import settings_add_server
 
     mock_list_servers.return_value = HTMLResponse("<table></table>")
 
@@ -229,13 +229,13 @@ async def test_add_server_triggers_navigator_refresh(mock_db, mock_list_servers)
 
 
 @pytest.mark.asyncio
-@patch('api.routes.pool')
-@patch('api.routes.settings_list_servers', new_callable=AsyncMock)
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.pool')
+@patch('api.routers.servers.settings_list_servers', new_callable=AsyncMock)
+@patch('api.routers.servers.get_db_connection')
 @pytest.mark.unit
 async def test_delete_server_triggers_navigator_refresh(mock_db, mock_list_servers, mock_pool):
     from fastapi.responses import HTMLResponse
-    from api.routes import settings_delete_server
+    from api.routers.servers import settings_delete_server
 
     mock_list_servers.return_value = HTMLResponse("<table></table>")
 
@@ -262,11 +262,11 @@ async def test_delete_server_triggers_navigator_refresh(mock_db, mock_list_serve
 
 
 @pytest.mark.asyncio
-@patch('api.routes.settings_list_servers', new_callable=AsyncMock)
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.settings_list_servers', new_callable=AsyncMock)
+@patch('api.routers.servers.get_db_connection')
 @pytest.mark.unit
 async def test_viewer_cannot_add_server(mock_db, mock_list_servers):
-    from api.routes import settings_add_server
+    from api.routers.servers import settings_add_server
 
     request = MagicMock()
     with pytest.raises(HTTPException) as exc_info:
@@ -283,12 +283,12 @@ async def test_viewer_cannot_add_server(mock_db, mock_list_servers):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.pool')
-@patch('api.routes.settings_list_servers', new_callable=AsyncMock)
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.pool')
+@patch('api.routers.servers.settings_list_servers', new_callable=AsyncMock)
+@patch('api.routers.servers.get_db_connection')
 @pytest.mark.unit
 async def test_viewer_cannot_delete_server(mock_db, mock_list_servers, mock_pool):
-    from api.routes import settings_delete_server
+    from api.routers.servers import settings_delete_server
 
     request = MagicMock()
     with pytest.raises(HTTPException) as exc_info:
@@ -307,11 +307,11 @@ async def test_viewer_cannot_delete_server(mock_db, mock_list_servers, mock_pool
 
 
 @pytest.mark.asyncio
-@patch('api.routes.settings_list_servers', new_callable=AsyncMock)
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.settings_list_servers', new_callable=AsyncMock)
+@patch('api.routers.servers.get_db_connection')
 @pytest.mark.unit
 async def test_non_admin_editor_cannot_add_server(mock_db, mock_list_servers):
-    from api.routes import settings_add_server
+    from api.routers.servers import settings_add_server
 
     request = MagicMock()
     with pytest.raises(HTTPException) as exc_info:
@@ -328,12 +328,12 @@ async def test_non_admin_editor_cannot_add_server(mock_db, mock_list_servers):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.pool')
-@patch('api.routes.settings_list_servers', new_callable=AsyncMock)
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.pool')
+@patch('api.routers.servers.settings_list_servers', new_callable=AsyncMock)
+@patch('api.routers.servers.get_db_connection')
 @pytest.mark.unit
 async def test_non_admin_editor_cannot_delete_server(mock_db, mock_list_servers, mock_pool):
-    from api.routes import settings_delete_server
+    from api.routers.servers import settings_delete_server
 
     request = MagicMock()
     with pytest.raises(HTTPException) as exc_info:
@@ -425,12 +425,12 @@ async def test_non_admin_editor_cannot_delete_user(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.settings_list_servers', new_callable=AsyncMock)
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.settings_list_servers', new_callable=AsyncMock)
+@patch('api.routers.servers.get_db_connection')
 @pytest.mark.unit
 async def test_admin_can_update_server(mock_db, mock_list_servers):
     from fastapi.responses import HTMLResponse
-    from api.routes import settings_update_server
+    from api.routers.servers import settings_update_server
 
     mock_list_servers.return_value = HTMLResponse("<table></table>")
 
@@ -454,10 +454,10 @@ async def test_admin_can_update_server(mock_db, mock_list_servers):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.get_db_connection')
 @pytest.mark.unit
 async def test_non_admin_editor_cannot_update_server(mock_db):
-    from api.routes import settings_update_server
+    from api.routers.servers import settings_update_server
 
     request = MagicMock()
     with pytest.raises(HTTPException) as exc_info:
@@ -474,10 +474,10 @@ async def test_non_admin_editor_cannot_update_server(mock_db):
 
 
 @pytest.mark.asyncio
-@patch('api.routes.get_db_connection')
+@patch('api.routers.servers.get_db_connection')
 @pytest.mark.unit
 async def test_viewer_cannot_update_server(mock_db):
-    from api.routes import settings_update_server
+    from api.routers.servers import settings_update_server
 
     request = MagicMock()
     with pytest.raises(HTTPException) as exc_info:
