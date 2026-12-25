@@ -18,6 +18,7 @@ from core.config_loader import AppConfig
 from core.login_throttle import LoginThrottle, account_key, account_threshold
 from main import app
 from tests.accounts import create_user, submit_login
+from tests.api_source import iter_api_routes
 
 MAX, WINDOW = 4, 60
 
@@ -253,7 +254,7 @@ def test_route_zero_disables_throttling(client):
 
 @pytest.mark.unit
 def test_login_documents_429():
-    login = next(r for r in routes.router.routes if getattr(r, "path", "") == "/login" and "POST" in r.methods)
+    login = next(r for r in iter_api_routes(routes.router) if r.path == "/login" and "POST" in r.methods)
     assert 429 in login.responses
 
 

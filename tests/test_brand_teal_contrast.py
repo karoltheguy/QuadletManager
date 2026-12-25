@@ -17,12 +17,12 @@ import re
 
 import pytest
 
+from tests.api_source import read_api_source
 from tests.css_source import read_static_css
 
 REPO_ROOT = os.path.join(os.path.dirname(__file__), "..")
 LOGIN_PATH = os.path.join(REPO_ROOT, "templates", "login.html")
 CHANGE_PW_PATH = os.path.join(REPO_ROOT, "templates", "change_password.html")
-ROUTES_PATH = os.path.join(REPO_ROOT, "api", "routes.py")
 
 FOREGROUND_TOKENS = ("--brand-primary", "--text-accent", "--brand-hover")
 BACKGROUND_TOKENS = ("--bg-base", "--bg-surface", "--bg-element")
@@ -131,9 +131,9 @@ def _load_template_light_block(path: str) -> dict:
 
 
 def _load_routes_default_colors(dict_name: str) -> dict:
-    text = _read(ROUTES_PATH)
+    text = read_api_source()
     m = re.search(re.escape(dict_name) + r"\s*=\s*\{(.*?)\}", text, re.DOTALL)
-    assert m is not None, f"Could not find {dict_name} dict in api/routes.py"
+    assert m is not None, f"Could not find {dict_name} dict under api/"
     body = m.group(1)
     colors = {}
     for key, value in re.findall(r'"(\w+)"\s*:\s*"(#[0-9a-fA-F]{6})"', body):
@@ -321,7 +321,7 @@ def test_parsed_sources_yielded_expected_tokens():
     for key in _ROUTES_LIGHT_DICT_KEYS:
         assert key in _ROUTES_LIGHT_COLORS, (
             f"Expected key {key!r} not found in _DEFAULT_COLORS_LIGHT of "
-            f"{ROUTES_PATH} -- a rename likely broke parsing"
+            f"api/ -- a rename likely broke parsing"
         )
 
 
