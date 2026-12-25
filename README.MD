@@ -47,7 +47,7 @@ I first started my development in my homelab Forgejo repository but as I want to
 
 ## Requirements
 
-- Python 3.12+
+- Python 3.15+ to run from source on `main`. The `v0.3.0` release needs Python 3.12
 - Remote Linux servers with systemd and Podman installed
 - SSH access to managed servers (key-based authentication)
 
@@ -62,7 +62,7 @@ clone and check out a release tag:
 ```bash
 git clone https://github.com/karoltheguy/QuadletManager.git
 cd QuadletManager
-git checkout v0.1.0
+git checkout v0.3.0
 python3 -m venv venv
 source venv/bin/activate
 pip install --only-binary :all: --require-hashes -r requirements.txt
@@ -90,23 +90,23 @@ systemctl --user start quadletmanager
 Images are published to `ghcr.io/karoltheguy/quadletmanager` for `linux/amd64`:
 
 ```bash
-podman pull ghcr.io/karoltheguy/quadletmanager:0.1
+podman pull ghcr.io/karoltheguy/quadletmanager:latest
 ```
 
 | Tag | Points at |
 |-----|-----------|
 | `latest` | The newest release, whatever its version number |
-| `0.1` | The newest patch in the `0.1.x` series |
-| `0.1.0` | That exact release |
+| `0.3` | The newest patch in the `0.3.x` series |
+| `0.3.0` | That exact release |
 | `nightly` | The newest development build, ahead of the latest release. Most likely to break |
 | `main` | The newest build of the `main` branch. Normally the same image as `nightly` |
 
-Pin to `0.1` or an exact version for production. Releases before `1.0.0` may
+Pin to `0.3` or an exact version for production. Releases before `1.0.0` may
 make breaking changes in a minor bump, so `latest` can move across one without
 warning.
 
 `docker-compose.yml` and `quadletmanager.container` build or reference a local
-image. Point `image:` or `Image=` at `ghcr.io/karoltheguy/quadletmanager:0.1`
+image. Point `image:` or `Image=` at `ghcr.io/karoltheguy/quadletmanager:0.3`
 to run a published build instead.
 
 ## Configuration
