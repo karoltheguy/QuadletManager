@@ -57,10 +57,10 @@ def test_import_map_is_nonced_and_holds_only_quadlet_lint(client):
 @pytest.mark.unit
 def test_no_inline_script_or_style(client):
     html = client.get("/embed/editor").text
-    for tag in re.findall(r"<script\b[^>]*>", html):
+    for tag in re.findall(r"<script\b[^>]*>", html, re.IGNORECASE):
         assert "src=" in tag or 'type="importmap"' in tag, tag
-    assert "<style" not in html
-    assert " style=" not in html
+    assert "<style" not in html.lower()
+    assert " style=" not in html.lower()
 
 
 @pytest.mark.unit
