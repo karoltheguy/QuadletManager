@@ -29,7 +29,7 @@ def alice_id():
 def client(alice_id, monkeypatch):
     create_user("root", is_admin=True)
     create_user("flagged", must_change_password=True)
-    monkeypatch.setattr(routes.global_config, "dev_auto_login", False)
+    monkeypatch.setattr(auth.global_config, "dev_auto_login", False)
     with TestClient(app, follow_redirects=False) as test_client:
         yield test_client
 

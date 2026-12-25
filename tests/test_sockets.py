@@ -502,7 +502,7 @@ def viewer_ws():
 @pytest.mark.unit
 async def test_ws_logs_rejects_unauthenticated(unauth_ws, monkeypatch):
     """Unauthenticated /ws/logs connections must be closed before streaming starts."""
-    monkeypatch.setattr(api_routes.global_config, "dev_auto_login", False)
+    monkeypatch.setattr(auth.global_config, "dev_auto_login", False)
     called = {"hit": False}
 
     async def fake_stream(*args, **kwargs):
@@ -521,7 +521,7 @@ async def test_ws_logs_rejects_unauthenticated(unauth_ws, monkeypatch):
 @pytest.mark.unit
 async def test_ws_exec_rejects_unauthenticated(unauth_ws, monkeypatch):
     """Unauthenticated /ws/exec connections must be closed before streaming starts."""
-    monkeypatch.setattr(api_routes.global_config, "dev_auto_login", False)
+    monkeypatch.setattr(auth.global_config, "dev_auto_login", False)
     called = {"hit": False}
 
     async def fake_exec(*args, **kwargs):
@@ -539,7 +539,7 @@ async def test_ws_exec_rejects_unauthenticated(unauth_ws, monkeypatch):
 @pytest.mark.unit
 async def test_ws_logs_accepts_valid_session(authed_ws, monkeypatch):
     """A valid signed session cookie must allow the log stream handler to run."""
-    monkeypatch.setattr(api_routes.global_config, "dev_auto_login", False)
+    monkeypatch.setattr(auth.global_config, "dev_auto_login", False)
     called = {"hit": False}
 
     async def fake_stream(ws, server_id, unit_name, scope, since=None):
@@ -557,7 +557,7 @@ async def test_ws_logs_accepts_valid_session(authed_ws, monkeypatch):
 @pytest.mark.unit
 async def test_ws_exec_accepts_valid_session(authed_ws, monkeypatch):
     """A valid signed session cookie must allow the exec terminal handler to run."""
-    monkeypatch.setattr(api_routes.global_config, "dev_auto_login", False)
+    monkeypatch.setattr(auth.global_config, "dev_auto_login", False)
     called = {"hit": False}
 
     async def fake_exec(ws, server_id, container_name, scope, cmd):
@@ -575,7 +575,7 @@ async def test_ws_exec_accepts_valid_session(authed_ws, monkeypatch):
 @pytest.mark.unit
 async def test_ws_exec_rejects_viewer_role(viewer_ws, monkeypatch):
     """A viewer must not get an interactive shell: exec runs arbitrary commands."""
-    monkeypatch.setattr(api_routes.global_config, "dev_auto_login", False)
+    monkeypatch.setattr(auth.global_config, "dev_auto_login", False)
     called = {"hit": False}
 
     async def fake_exec(*args, **kwargs):
@@ -594,7 +594,7 @@ async def test_ws_exec_rejects_viewer_role(viewer_ws, monkeypatch):
 @pytest.mark.unit
 async def test_ws_logs_accepts_viewer_role(viewer_ws, monkeypatch):
     """Log streaming is read-only, so viewers keep access to it."""
-    monkeypatch.setattr(api_routes.global_config, "dev_auto_login", False)
+    monkeypatch.setattr(auth.global_config, "dev_auto_login", False)
     called = {"hit": False}
 
     async def fake_stream(ws, server_id, unit_name, scope, since=None):
@@ -735,7 +735,7 @@ async def test_exec_terminal_no_spurious_notification_on_client_disconnect(mock_
 @pytest.mark.unit
 async def test_ws_logs_dev_auto_login_bypasses_auth(unauth_ws, monkeypatch):
     """When dev_auto_login is enabled, missing cookies must not block the stream."""
-    monkeypatch.setattr(api_routes.global_config, "dev_auto_login", True)
+    monkeypatch.setattr(auth.global_config, "dev_auto_login", True)
     called = {"hit": False}
 
     async def fake_stream(*args, **kwargs):
