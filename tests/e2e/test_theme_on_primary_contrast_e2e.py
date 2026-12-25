@@ -16,7 +16,7 @@ qm-theme-overrides block is server-rendered at page load), and asserts:
 2. Rendered-button-level: the settings primary button's actual computed
    color vs background-color meets >= 4.5:1.
 
-Expected to FAIL until api/routes.py's load_active_theme() injects a
+Expected to FAIL until api/routers/themes.py's load_active_theme() injects a
 derived brand_on_primary alongside a custom brand_primary (Issue #232).
 """
 import pytest

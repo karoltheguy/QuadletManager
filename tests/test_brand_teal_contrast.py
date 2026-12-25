@@ -241,7 +241,7 @@ def test_change_password_template_light_brand_primary_meets_wcag_aa(pair):
     )
 
 
-# ── api/routes.py _DEFAULT_COLORS_LIGHT ────────────────────────
+# ── api/routers/themes.py _DEFAULT_COLORS_LIGHT ────────────────────────
 
 _ROUTES_LIGHT_COLORS = _load_routes_default_colors("_DEFAULT_COLORS_LIGHT")
 _ROUTES_DARK_COLORS = _load_routes_default_colors("_DEFAULT_COLORS_DARK")
@@ -270,7 +270,7 @@ def test_routes_default_colors_light_brand_primary_meets_wcag_aa(pair):
     fg_name, fg_hex, bg_name, bg_hex = pair
     ratio = contrast_ratio(fg_hex, bg_hex)
     assert ratio >= WCAG_AA_MIN, (
-        f"[api/routes.py _DEFAULT_COLORS_LIGHT] {fg_name} ({fg_hex}) vs {bg_name} ({bg_hex}) "
+        f"[api/routers/themes.py _DEFAULT_COLORS_LIGHT] {fg_name} ({fg_hex}) vs {bg_name} ({bg_hex}) "
         f"contrast ratio {ratio:.2f} is below WCAG AA minimum {WCAG_AA_MIN}"
     )
 
@@ -331,7 +331,7 @@ def test_parsed_sources_yielded_expected_tokens():
 # could drift to *different* (both individually passing) teals without any
 # test noticing. These tests pin the cross-source equality contract: the
 # prefers-color-scheme fallback, the standalone template blocks, and the
-# api/routes.py default palettes must all carry the same brand values as
+# api/routers/themes.py default palettes must all carry the same brand values as
 # the corresponding style.css token blocks.
 
 _LOCKSTEP_BRAND_TOKENS = ("--brand-primary", "--brand-hover", "--text-accent")
@@ -370,7 +370,7 @@ def test_routes_default_brand_primary_matches_style_css(dict_name, colors, block
     css_value = _STYLE_BLOCKS[block_name]["--brand-primary"]
     routes_value = colors.get("brand_primary")
     assert routes_value == css_value, (
-        f"[api/routes.py {dict_name}] brand_primary ({routes_value}) does not "
+        f"[api/routers/themes.py {dict_name}] brand_primary ({routes_value}) does not "
         f"match style.css {block_name} --brand-primary ({css_value})"
     )
 

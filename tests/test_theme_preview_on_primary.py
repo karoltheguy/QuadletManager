@@ -2,7 +2,7 @@
 Tests for the theme customization *preview* path emitting a derived
 --brand-on-primary foreground token (Issue #233).
 
-`api/routes.py` already derives a WCAG AA (>= 4.5:1) compliant
+`api/routers/themes.py` already derives a WCAG AA (>= 4.5:1) compliant
 --brand-on-primary via `_on_primary_for()` for the SAVED theme (see Issue
 #232 / tests/test_theme_on_primary_contrast.py). The live client-side
 PREVIEW built by `applyThemePreview(form)` in `static/main.js` has no such
@@ -124,7 +124,7 @@ console.log(JSON.stringify(result));
         js_value = js_results[color].lower()
         assert js_value == py_value, (
             f"onPrimaryFor({color!r}) in static/main.js returned {js_value!r}, "
-            f"but api/routes.py's _on_primary_for({color!r}) returned {py_value!r} "
+            f"but api/routers/themes.py's _on_primary_for({color!r}) returned {py_value!r} "
             f"-- the JS and Python on-color derivations must be identical."
         )
 

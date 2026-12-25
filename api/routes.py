@@ -1,4 +1,4 @@
-import logging
+"""The app's HTTP and WebSocket routes, assembled from one router per area."""
 
 from fastapi import APIRouter
 
@@ -16,7 +16,6 @@ from api.routers import (
     websockets,
 )
 
-logger = logging.getLogger("quadlet-manager.routes")
 router = APIRouter()
 router.include_router(themes.router)
 router.include_router(snippets.router)

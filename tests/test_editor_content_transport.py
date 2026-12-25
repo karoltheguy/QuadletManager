@@ -3,7 +3,7 @@ Tests for passing file content to the editor via the DOM instead of JS template 
 (Issue #467).
 
 These assert wiring that does not exist yet -- templates/partials/editor_pane.html
-currently interpolates safe_content into a JavaScript template literal, and api/routes.py
+currently interpolates safe_content into a JavaScript template literal, and api/routers/quadlets.py
 still computes safe_content with manual backtick escaping. This is the RED phase of a
 TDD cycle: all tests below are expected to fail until DOM transport is implemented.
 """

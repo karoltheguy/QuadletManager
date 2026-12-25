@@ -454,7 +454,7 @@ async def _record_unit_events(server_id: int, unit_states_by_scope: dict) -> Non
     `restart` and `failure` events on transitions only, not on every poll
     where a unit happens to be in a given state. `triggered_by="poller"`
     distinguishes these from the user-initiated events written by
-    `api/routes.py`.
+    `api/routers/units.py`.
     """
     current = {
         (scope, unit_name): {

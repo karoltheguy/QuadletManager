@@ -10,7 +10,7 @@ foreground can end up paired with an arbitrary custom brand color that it
 does not have sufficient contrast against.
 
 This test file asserts the not-yet-implemented `_on_primary_for()` helper
-(api/routes.py) picks a WCAG AA (>= 4.5:1) compliant foreground color for a
+(api/routers/themes.py) picks a WCAG AA (>= 4.5:1) compliant foreground color for a
 given brand color, and that `load_active_theme()` injects a derived
 `brand_on_primary` key into the light/dark dicts whenever a custom
 brand_primary override is present -- while leaving un-customized themes

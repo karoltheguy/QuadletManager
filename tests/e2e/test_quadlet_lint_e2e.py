@@ -2,13 +2,13 @@
 
 These tests render the REAL templates/partials/editor_pane.html template (via
 Jinja2, using the exact context keys the real /api/file/{server_id} route
-builds at api/routes.py:564-575) and serve it in place of a live backend
+builds at api/routers/quadlets.py) and serve it in place of a live backend
 response by intercepting **/api/file/**. This exercises the actual production
 wiring -- including the Monaco model URI construction -- rather than a
 hand-written stub.
 
 Defect under test: editor_pane.html currently builds the Monaco model URI
-from {{ unit_name }} (always "<base>.service", per api/routes.py:557),
+from {{ unit_name }} (always "<base>.service", per api/routers/quadlets.py),
 instead of {{ name }} (the real quadlet filename, e.g. "web.container"). The
 vendored quadlet-lint's expectedSectionFor() keys off the file extension
 (container/pod/network/volume/kube/build/image/artifact) and has no
@@ -64,7 +64,7 @@ def _env():
 
 def render_editor_pane(name, content, server_id=1, path=None, scope="global", user_role="editor"):
     """Render templates/partials/editor_pane.html the same way
-    api/routes.py:fetch_file() does, reproducing its exact context keys and
+    api/routers/quadlets.py:fetch_file() does, reproducing its exact context keys and
     unit_name derivation.
     """
     if path is None:

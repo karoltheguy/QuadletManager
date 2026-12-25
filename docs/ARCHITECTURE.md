@@ -70,8 +70,12 @@ flowchart TB
 ```
 ├── main.py                    # FastAPI application entry point
 ├── api/
-│   ├── routes.py              # HTTP routes and WebSocket endpoints
-│   └── sockets.py             # WebSocket handlers for log streaming and interactive exec sessions
+│   ├── auth.py                # Sessions, signed cookies and role dependencies
+│   ├── responses.py           # Response schemas, messages and fragments shared by the routers
+│   ├── routers/               # One router per area of the app
+│   ├── routes.py              # Includes every router
+│   ├── sockets.py             # WebSocket handlers for log streaming and interactive exec sessions
+│   └── templating.py          # Jinja templates and cache-busted asset URLs
 ├── core/
 │   ├── config_loader.py       # YAML configuration loader
 │   ├── crypto.py              # AES-256-GCM encryption for SSH keys
@@ -107,13 +111,27 @@ Application bootstrap and lifecycle management:
 
 #### [`api/routes.py`](api/routes.py)
 
-HTTP endpoints for:
-- Authentication (login/logout with signed session cookies)
-- Dashboard rendering
-- File CRUD operations
-- Systemctl actions (start/stop/restart/status)
-- Pod actions for `.pod` quadlets via `podman pod start|stop|restart`
-- Server-Sent Events (SSE) stream
+Includes the routers under [`api/routers/`](api/routers/) and holds no handlers itself:
+
+| Router | Routes |
+|---|---|
+| `app_settings.py` | Session duration and log level |
+| `auth_pages.py` | Login, logout and password change |
+| `keys.py` | SSH keys |
+| `overview.py` | Dashboard page, server overview, health, activity, Server-Sent Events (SSE) stream |
+| `quadlets.py` | Quadlet tree, open, save, validate, create, delete, and the embedded editor and terminal frames |
+| `servers.py` | Server lists, server settings, host key re-pinning |
+| `snippets.py` | Editor snippets |
+| `themes.py` | Per-user themes |
+| `units.py` | Systemctl actions, pod actions via `podman pod start\|stop\|restart`, auto-update, image update |
+| `users.py` | User management |
+| `websockets.py` | Log and terminal WebSockets |
+
+Rules that keep the split working:
+- Routers import the shared modules (`auth.py`, `responses.py`, `templating.py`), never the reverse.
+- Do not re-export a router's names from `routes.py`. A test that patches the old path would then pass without patching anything.
+- Read values that change at runtime through their module, for example `auth._session_duration_seconds`. Importing the name keeps its startup value.
+- `include_router` does not copy routes into the parent. To list every route, use `iter_api_routes` in [`tests/api_source.py`](tests/api_source.py), as the auth sweep does.
 
 #### [`services/ssh_manager.py`](services/ssh_manager.py)
 
@@ -350,7 +368,7 @@ The dedicated Monitoring tab provides full-width container resource visualizatio
 | [`templates/partials/servers_list.html`](templates/partials/servers_list.html) | Server list rendering |
 | [`static/main.js`](static/main.js) | Monaco & xterm initialization, SSE handling, chart updates, tab switching |
 | [`static/quadlet_lint.js`](static/quadlet_lint.js) | Debounced client-side Quadlet diagnostics wired onto the editor model |
-| [`static/*.css`](static/) | Twelve sheets linked in cascade order from `STYLESHEETS` in [`api/routes.py`](api/routes.py): `tokens` (design tokens), `base` (reset, focus ring, flat data surfaces), `layout` (app shell, grids, panel chrome), `components` (typography, buttons, forms, modals, status dots), then one per view pane (`monitor`, `inspector`, `overview`, `editor`, `terminal`, `settings`, `tree`) and `theme_customization` last, since it ends with the reduced-motion overrides |
+| [`static/*.css`](static/) | Twelve sheets linked in cascade order from `STYLESHEETS` in [`api/templating.py`](api/templating.py): `tokens` (design tokens), `base` (reset, focus ring, flat data surfaces), `layout` (app shell, grids, panel chrome), `components` (typography, buttons, forms, modals, status dots), then one per view pane (`monitor`, `inspector`, `overview`, `editor`, `terminal`, `settings`, `tree`) and `theme_customization` last, since it ends with the reduced-motion overrides |
 | [`templates/partials/settings_servers.html`](templates/partials/settings_servers.html) | Settings server list configuration |
 | [`templates/partials/settings_users.html`](templates/partials/settings_users.html) | Settings user list with inline role editing |
 | [`templates/partials/settings_themes.html`](templates/partials/settings_themes.html) | Custom theme configuration |
@@ -717,7 +735,7 @@ model (like `ssh` itself), implemented in
 | `viewer` | Read file tree, view stats, view logs and status of units generated from the app's quadlets (#503) |
 | `editor` | Full CRUD, start/stop/restart services, manage servers & users |
 
-Permission checks in [`api/routes.py`](api/routes.py):
+Permission checks in the handlers under [`api/routers/`](api/routers/):
 ```python
 if role != "editor":
     raise HTTPException(status_code=403, detail="Viewer role cannot save files.")

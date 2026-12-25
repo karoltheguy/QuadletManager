@@ -76,7 +76,7 @@ export function initEditorThemeRadio() {
 
 // ── Theme Preview ─────────────────────────────────────────
 
-// NOTE: load_active_theme() in api/routes.py only injects --brand-on-primary
+// NOTE: load_active_theme() in api/routers/themes.py only injects --brand-on-primary
 // when a saved theme has a custom brand_primary override; the live preview
 // below always emits it. This is not a divergence -- onPrimaryFor() reproduces
 // the static CSS defaults for both shipped brand colors (#14b8a6 -> #1c1f24,

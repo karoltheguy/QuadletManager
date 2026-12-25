@@ -1,7 +1,7 @@
 """Tests for the /api/validate/{server_id} endpoint (RED phase).
 
 These tests exercise api.routers.quadlets.validate_quadlet directly by awaiting it
-with kwargs, patching collaborators in the api.routes namespace, following
+with kwargs, patching collaborators in the api.routers.quadlets namespace, following
 the pattern established in tests/test_rbac.py.
 """
 import json

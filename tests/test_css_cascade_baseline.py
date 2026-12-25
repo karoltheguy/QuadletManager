@@ -9,7 +9,7 @@ blocks. They assert only that the set of rule blocks is unchanged, i.e. nothing 
 lost, duplicated, or rewritten during a move.
 
 The contract requires:
-1. `STYLESHEETS` constant in `api.routes` is an importable, ordered list/tuple of stylesheet
+1. `STYLESHEETS` constant in `api.templating` is an importable, ordered list/tuple of stylesheet
    names starting with 'tokens.css'.
 2. The rendered dashboard HTML links every stylesheet in `STYLESHEETS` in declared order.
 3. The baseline fixture `tests/fixtures/css_cascade_baseline.txt` exists on disk.

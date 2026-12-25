@@ -52,7 +52,7 @@ def test_import_map_is_registered_as_a_jinja_global():
     """Verify module_import_map is registered as a global in Jinja2 templates."""
     from api.templating import templates
 
-    assert hasattr(templating, "module_import_map"), "module_import_map is not defined in api.routes"
+    assert hasattr(templating, "module_import_map"), "module_import_map is not defined in api.templating"
     from api.templating import module_import_map
 
     assert templates.env.globals.get("module_import_map") is module_import_map
@@ -62,7 +62,7 @@ def test_import_map_is_registered_as_a_jinja_global():
 def test_import_map_maps_every_static_module_to_a_versioned_url():
     """Verify module_import_map() maps every static/modules/*.js file to a versioned URL and @qm/state."""
 
-    assert hasattr(templating, "module_import_map"), "module_import_map is not defined in api.routes"
+    assert hasattr(templating, "module_import_map"), "module_import_map is not defined in api.templating"
     from api.templating import module_import_map
 
     import_map = module_import_map()

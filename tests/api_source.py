@@ -1,8 +1,7 @@
 """Location-independent access to the API's source and routes (issue #625).
 
-Tests must not care which module under api/ a handler lives in, so that
-api/routes.py can be split into routers without checks silently losing sight
-of what moved.
+Tests must not care which module under api/ a handler lives in, so that a
+handler can move between routers without checks silently losing sight of it.
 """
 import pathlib
 
