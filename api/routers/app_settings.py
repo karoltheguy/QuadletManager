@@ -13,7 +13,11 @@ from api.auth import (
     _persist_session_duration,
     get_current_user_is_admin,
 )
-from api.responses import ADMIN_REQUIRED_DETAIL, AUTH_REDIRECT_RESPONSES, PERMISSION_DENIED_HTML
+from api.responses import (
+    ADMIN_REQUIRED_DETAIL,
+    AUTH_REDIRECT_RESPONSES,
+    PERMISSION_DENIED_HTML,
+)
 from api.templating import templates
 from core.database import get_db_connection
 

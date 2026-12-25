@@ -4,7 +4,6 @@ import os
 
 from fastapi.templating import Jinja2Templates
 
-
 templates = Jinja2Templates(directory="templates")
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")

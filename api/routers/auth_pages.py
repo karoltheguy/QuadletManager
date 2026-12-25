@@ -9,10 +9,10 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from api.auth import (
-    AuthRedirect,
     CHANGE_PASSWORD_PATH,
     COOKIE_NAME,
     LOGIN_PATH,
+    AuthRedirect,
     _current_session,
     _get_session,
     _set_session_cookie,

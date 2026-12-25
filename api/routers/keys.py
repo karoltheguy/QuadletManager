@@ -6,7 +6,11 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import HTMLResponse
 
 from api.auth import get_current_user_is_admin, get_current_user_role
-from api.responses import ADMIN_REQUIRED_DETAIL, AUTH_REDIRECT_RESPONSES, PERMISSION_DENIED_HTML
+from api.responses import (
+    ADMIN_REQUIRED_DETAIL,
+    AUTH_REDIRECT_RESPONSES,
+    PERMISSION_DENIED_HTML,
+)
 from api.templating import templates
 from core.crypto import encrypt_private_key
 from core.database import get_db_connection
