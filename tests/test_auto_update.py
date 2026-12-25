@@ -11,7 +11,7 @@ import asyncssh
 import pytest
 from fastapi.testclient import TestClient
 
-from api import routes
+from api import auth
 from main import app
 from services import auto_update
 from services.ssh_manager import SSHCommandError, pool
@@ -101,14 +101,14 @@ def remote():
 
 
 def _client(role="editor"):
-    app.dependency_overrides[routes.get_current_user_role] = lambda: role
+    app.dependency_overrides[auth.get_current_user_role] = lambda: role
     return TestClient(app)
 
 
 @pytest.fixture(autouse=True)
 def _clear_overrides():
     yield
-    app.dependency_overrides.pop(routes.get_current_user_role, None)
+    app.dependency_overrides.pop(auth.get_current_user_role, None)
 
 
 def _preview(scope="global", role="editor"):

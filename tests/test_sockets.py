@@ -3,6 +3,7 @@ import asyncio
 import logging
 from unittest.mock import AsyncMock, MagicMock
 from fastapi import WebSocket, WebSocketDisconnect
+from api import auth
 from api.sockets import (
     ConnectionManager,
     stream_logs_over_websocket,
@@ -484,16 +485,16 @@ def unauth_ws():
 @pytest.fixture
 def authed_ws():
     ws = AsyncMock(spec=WebSocket)
-    valid_cookie = api_routes._create_session_cookie(create_user("alice", role="editor"), 0)
-    ws.cookies = {api_routes.COOKIE_NAME: valid_cookie}
+    valid_cookie = auth._create_session_cookie(create_user("alice", role="editor"), 0)
+    ws.cookies = {auth.COOKIE_NAME: valid_cookie}
     return ws
 
 
 @pytest.fixture
 def viewer_ws():
     ws = AsyncMock(spec=WebSocket)
-    viewer_cookie = api_routes._create_session_cookie(create_user("bob", role="viewer"), 0)
-    ws.cookies = {api_routes.COOKIE_NAME: viewer_cookie}
+    viewer_cookie = auth._create_session_cookie(create_user("bob", role="viewer"), 0)
+    ws.cookies = {auth.COOKIE_NAME: viewer_cookie}
     return ws
 
 

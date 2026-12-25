@@ -5,6 +5,7 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
+from api import auth
 from api import routes
 from core import database
 from main import app
@@ -33,7 +34,7 @@ def _as(client, username):
     client.cookies.clear()
     response = submit_login(client, username)
     assert response.status_code == 303, response.text
-    client.cookies.set(routes.COOKIE_NAME, response.cookies[routes.COOKIE_NAME])
+    client.cookies.set(auth.COOKIE_NAME, response.cookies[auth.COOKIE_NAME])
     return client
 
 

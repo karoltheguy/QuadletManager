@@ -13,6 +13,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+from api import auth
 from api import routes
 from core.config_loader import AppConfig
 from main import app
@@ -40,7 +41,7 @@ def _login(client, headers=None):
 
 
 def _logged_in(response):
-    return response.status_code == 303 and routes.COOKIE_NAME in response.cookies
+    return response.status_code == 303 and auth.COOKIE_NAME in response.cookies
 
 
 @pytest.mark.unit
@@ -48,7 +49,7 @@ def _logged_in(response):
 def test_unsafe_request_from_another_origin_is_refused(client, origin):
     response = _login(client, {"Origin": origin})
     assert response.status_code == 403
-    assert routes.COOKIE_NAME not in response.cookies
+    assert auth.COOKIE_NAME not in response.cookies
 
 
 @pytest.mark.unit
@@ -95,11 +96,11 @@ def test_websocket_from_another_origin_is_refused(client, monkeypatch, path):
 
     monkeypatch.setattr(routes, "stream_logs_over_websocket", _must_not_run)
     monkeypatch.setattr(routes, "exec_terminal_over_websocket", _must_not_run)
-    cookie = _login(client).cookies[routes.COOKIE_NAME]
+    cookie = _login(client).cookies[auth.COOKIE_NAME]
     client.cookies.clear()
 
     with pytest.raises(WebSocketDisconnect) as closed, client.websocket_connect(
-        path, headers={"Cookie": f"{routes.COOKIE_NAME}={cookie}", "Origin": FOREIGN}
+        path, headers={"Cookie": f"{auth.COOKIE_NAME}={cookie}", "Origin": FOREIGN}
     ):
         pass
 
@@ -113,12 +114,12 @@ def test_websocket_from_the_app_itself_is_accepted(client, monkeypatch):
         await websocket.send_text("ok")
 
     monkeypatch.setattr(routes, "stream_logs_over_websocket", _accept)
-    cookie = _login(client).cookies[routes.COOKIE_NAME]
+    cookie = _login(client).cookies[auth.COOKIE_NAME]
     client.cookies.clear()
 
     with client.websocket_connect(
         "/ws/logs/1/web.service",
-        headers={"Cookie": f"{routes.COOKIE_NAME}={cookie}", "Origin": "http://testserver"},
+        headers={"Cookie": f"{auth.COOKIE_NAME}={cookie}", "Origin": "http://testserver"},
     ) as ws:
         assert ws.receive_text() == "ok"
 

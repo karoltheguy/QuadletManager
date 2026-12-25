@@ -151,7 +151,7 @@ async def test_ensure_default_theme_is_active(fresh_db):
 @pytest.mark.unit
 async def test_get_current_user_id_returns_correct_id(fresh_db):
     """get_current_user_id returns the numeric id for a known username."""
-    from api.routes import get_current_user_id
+    from api.auth import get_current_user_id
 
     result = await get_current_user_id(username="admin")
     assert result == 1, f"Expected id=1 for admin, got {result}"
@@ -161,7 +161,7 @@ async def test_get_current_user_id_returns_correct_id(fresh_db):
 @pytest.mark.unit
 async def test_get_current_user_id_viewer(fresh_db):
     """get_current_user_id returns id=2 for the seeded viewer user."""
-    from api.routes import get_current_user_id
+    from api.auth import get_current_user_id
 
     result = await get_current_user_id(username="viewer")
     assert result == 2, f"Expected id=2 for viewer, got {result}"
@@ -172,7 +172,7 @@ async def test_get_current_user_id_viewer(fresh_db):
 async def test_get_current_user_id_missing_user_raises_404(fresh_db):
     """get_current_user_id raises HTTP 404 for an unknown username."""
     from fastapi import HTTPException
-    from api.routes import get_current_user_id
+    from api.auth import get_current_user_id
 
     with pytest.raises(HTTPException) as exc_info:
         await get_current_user_id(username="ghost")

@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+from api import auth
 from api import routes
 from services import systemd_manager
 from main import app
@@ -56,9 +57,9 @@ def _manage(file_name, scope="global"):
 def _login(client, role):
     username = f"test-{role}"  # "viewer" and "admin" are seeded accounts
     create_user(username, role=role)
-    cookie = submit_login(client, username).cookies[routes.COOKIE_NAME]
+    cookie = submit_login(client, username).cookies[auth.COOKIE_NAME]
     client.cookies.clear()
-    return {"Cookie": f"{routes.COOKIE_NAME}={cookie}"}
+    return {"Cookie": f"{auth.COOKIE_NAME}={cookie}"}
 
 
 def _status(client, headers, unit, scope="global"):

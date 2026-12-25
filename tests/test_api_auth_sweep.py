@@ -16,19 +16,20 @@ import pytest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 from starlette.requests import Request
+from api import auth
+from api import responses
 from main import app
-from api import routes as routes_module
 from api.routes import router as web_router
 from tests.api_source import iter_api_routes
 
 # Dependencies that reject cookieless requests (all raise AuthRedirect to
 # /login via _get_session when no valid session cookie is present).
 AUTH_ENFORCING_DEPS = {
-    routes_module._get_session,
-    routes_module.get_current_user_role,
-    routes_module.get_current_user_is_admin,
-    routes_module.get_current_user_id,
-    routes_module.get_current_username,
+    auth._get_session,
+    auth.get_current_user_role,
+    auth.get_current_user_is_admin,
+    auth.get_current_user_id,
+    auth.get_current_username,
 }
 
 # Status codes that prove a live request was rejected before the handler ran.
@@ -162,11 +163,11 @@ async def test_auth_redirect_constant_matches_the_status_actually_raised():
     })
 
     with patch("core.config_loader.global_config.dev_auto_login", False):
-        with pytest.raises(routes_module.AuthRedirect) as excinfo:
-            await routes_module._get_session(cookieless)
+        with pytest.raises(auth.AuthRedirect) as excinfo:
+            await auth._get_session(cookieless)
 
-    assert excinfo.value.status_code in routes_module.AUTH_REDIRECT_RESPONSES, (
+    assert excinfo.value.status_code in responses.AUTH_REDIRECT_RESPONSES, (
         f"_get_session raises {excinfo.value.status_code} for a cookieless "
         f"request, but AUTH_REDIRECT_RESPONSES documents "
-        f"{sorted(routes_module.AUTH_REDIRECT_RESPONSES)}"
+        f"{sorted(responses.AUTH_REDIRECT_RESPONSES)}"
     )

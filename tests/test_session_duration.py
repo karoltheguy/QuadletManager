@@ -1,8 +1,8 @@
 import pytest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
+from api import auth
 from main import app
-import api.routes as api_routes
 from tests.accounts import login as _login, submit_login
 
 
@@ -16,9 +16,9 @@ def client():
 @pytest.fixture(autouse=True)
 def reset_session_duration():
     """Session duration is cached in-process; keep tests isolated from each other."""
-    original = api_routes._session_duration_seconds
+    original = auth._session_duration_seconds
     yield
-    api_routes._session_duration_seconds = original
+    auth._session_duration_seconds = original
 
 
 @pytest.mark.unit
@@ -63,7 +63,7 @@ def test_session_duration_persists_and_applies_to_new_logins(client):
         cookies={"qm_session": admin_cookie},
     )
     assert response.status_code == 200
-    assert api_routes._session_duration_seconds == 604800
+    assert auth._session_duration_seconds == 604800
 
     set_cookie_header = submit_login(client, "someone").headers["set-cookie"]
     assert "Max-Age=604800" in set_cookie_header

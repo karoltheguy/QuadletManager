@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+from api import auth
 from api import routes
 from main import app
 from tests.accounts import PASSWORD, create_user, query, submit_login
@@ -36,7 +37,7 @@ def client(alice_id, monkeypatch):
 def _send(client, cookie, method, url, **kwargs):
     """Send exactly this cookie, whatever the client's own jar holds."""
     client.cookies.clear()
-    headers = {"Cookie": f"{routes.COOKIE_NAME}={cookie}"}
+    headers = {"Cookie": f"{auth.COOKIE_NAME}={cookie}"}
     return client.request(method, url, headers=headers, **kwargs)
 
 
@@ -44,7 +45,7 @@ def _login(client, username, password=PASSWORD):
     client.cookies.clear()
     response = submit_login(client, username, password)
     assert response.status_code == 303, response.text
-    return response.cookies[routes.COOKIE_NAME]
+    return response.cookies[auth.COOKIE_NAME]
 
 
 def _is_live(client, cookie):
@@ -116,7 +117,7 @@ def test_changing_the_password_keeps_only_the_session_that_did_it(client):
     )
 
     assert response.status_code == 303
-    assert _is_live(client, response.cookies[routes.COOKIE_NAME])
+    assert _is_live(client, response.cookies[auth.COOKIE_NAME])
     assert not _is_live(client, stolen)
     assert not _is_live(client, mine)
 
@@ -170,7 +171,7 @@ def test_a_recreated_username_does_not_revive_old_sessions(client, alice_id):
 
 def test_a_cookie_from_before_the_upgrade_is_rejected(client):
     """Cookies issued by older releases cannot be revoked, so they must not count."""
-    legacy = routes.serializer.dumps(
+    legacy = auth.serializer.dumps(
         {"username": "alice", "role": "editor", "is_admin": True, "must_change_password": False}
     )
     assert not _is_live(client, legacy)
@@ -196,7 +197,7 @@ def test_websockets_reject_a_revoked_session(client, monkeypatch, path):
     client.cookies.clear()
 
     with pytest.raises(WebSocketDisconnect) as closed, client.websocket_connect(
-        path, headers={"Cookie": f"{routes.COOKIE_NAME}={alice}"}
+        path, headers={"Cookie": f"{auth.COOKIE_NAME}={alice}"}
     ):
         pass
 
