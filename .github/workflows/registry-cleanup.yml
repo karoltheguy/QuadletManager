@@ -1,0 +1,46 @@
+name: Clean Up Container Images
+
+# Every merge to main moves `nightly` and `main` to a new image and leaves the
+# previous one behind untagged. This deletes those leftovers.
+#
+# A tagged image is an index that points at untagged platform and attestation
+# manifests, so "untagged" alone does not mean unused: deleting by that rule
+# breaks every release. The action below follows the index and keeps them.
+on:
+  schedule:
+    - cron: '17 4 * * 1' # Mondays at 04:17 UTC
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only list what would be deleted
+        type: boolean
+        default: true
+
+permissions: {}
+
+# The action is not safe to run twice at once against the same package.
+concurrency:
+  group: registry-cleanup
+
+jobs:
+  cleanup:
+    name: Delete unused untagged images
+    # Only run on GitHub, matching container-build.yml.
+    if: ${{ github.server_url == 'https://github.com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      packages: write
+
+    steps:
+      - name: Delete unused untagged images
+        uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+        with:
+          package: quadletmanager
+          delete-untagged: true
+          # Leaves a week to roll back to a recent nightly by digest.
+          older-than: 7 days
+          # Warns in the log if a remaining image is missing any of its parts.
+          validate: true
+          # Scheduled runs have no inputs, so they delete for real.
+          dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}

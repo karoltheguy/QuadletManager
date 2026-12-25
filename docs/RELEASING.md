@@ -32,6 +32,17 @@ release. See the Versioning section of
 [ARCHITECTURE.md](ARCHITECTURE.md#versioning) for why build metadata
 (`0.3.0+build.514`) could not do this job.
 
+### Registry cleanup
+
+Each merge to `main` leaves the previous `nightly` image behind untagged.
+`registry-cleanup.yml` deletes those every Monday once they are a week old.
+Run it by hand to preview: manual runs only list what would be deleted unless
+you untick **dry-run**.
+
+Do not delete untagged entries from the GitHub package page. Every tagged
+image, releases included, is made of untagged entries, and removing one breaks
+the tag. GitHub can restore a deleted entry for 30 days.
+
 ## Cutting a release
 
 1. Tag the commit on `main` you want to release and push the tag:
