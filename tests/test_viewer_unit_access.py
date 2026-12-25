@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+from api.routers import websockets
 from api import auth
 from api import routes
 from services import systemd_manager
@@ -42,7 +43,7 @@ def stream(monkeypatch):
         await websocket.send_text("streaming")
 
     mock = AsyncMock(side_effect=_stream)
-    monkeypatch.setattr(routes, "stream_logs_over_websocket", mock)
+    monkeypatch.setattr(websockets, "stream_logs_over_websocket", mock)
     return mock
 
 

@@ -8,12 +8,11 @@ import shlex
 import time
 from typing import Any
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request, WebSocket
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 import services.sync_engine as sync_engine
 from api.auth import (
-    _current_session,
     _get_session,
     get_current_user_id,
     get_current_user_is_admin,
@@ -28,13 +27,11 @@ from api.responses import (
     _log_error_ref,
     _toast,
 )
-from api.routers import app_settings, auth_pages, keys, servers, snippets, themes, users
+from api.routers import app_settings, auth_pages, keys, servers, snippets, themes, users, websockets
 from api.routers.themes import _ensure_default_theme, load_active_theme
-from api.sockets import exec_terminal_over_websocket, stream_logs_over_websocket
 from api.templating import templates
 from core.database import get_db_connection
 from core.events_manager import publisher
-from core.log_safety import log_safe
 from core.version import get_version
 from services import auto_update
 from services.container_events import get_container_activity, record_container_event
@@ -67,6 +64,7 @@ router.include_router(users.router)
 router.include_router(servers.router)
 router.include_router(app_settings.router)
 router.include_router(auth_pages.router)
+router.include_router(websockets.router)
 
 
 # Fire-and-forget tasks are parked here until they finish. The event loop only
@@ -757,48 +755,3 @@ async def delete_file(
     except Exception as e:
         ref = _log_error_ref("Delete failed", e)
         return _toast(request, "red", f"Failed to delete (ref: {ref})")
-
-
-async def _authenticate_websocket(websocket: WebSocket) -> dict | None:
-    """Validate the session cookie sent on a WebSocket upgrade.
-
-    Returns the session dict on success, or None if unauthenticated.
-    Honors dev_auto_login the same way the HTTP dependency does.
-    """
-    return await _current_session(websocket)
-
-
-@router.websocket("/ws/logs/{server_id}/{unit_name}")
-async def websocket_logs(websocket: WebSocket, server_id: int, unit_name: str, scope: str = "user", since: str = None):
-    session = await _authenticate_websocket(websocket)
-    if session is None:
-        logger.warning("Rejected unauthenticated /ws/logs connection")
-        await websocket.close(code=4401)
-        return
-    if scope not in VALID_SCOPES:
-        await websocket.close(code=4400)
-        return
-    # Journals are read as root, so a viewer only gets the app's own units (#503).
-    if session.get("role") != "editor" and not await is_managed_unit(server_id, unit_name, scope):
-        logger.warning("Rejected /ws/logs for an unmanaged unit: %s", log_safe(unit_name))
-        await websocket.close(code=4404)
-        return
-    await stream_logs_over_websocket(websocket, server_id, unit_name, scope, since=since)
-
-
-@router.websocket("/ws/exec/{server_id}/{container_name}")
-async def websocket_exec(websocket: WebSocket, server_id: int, container_name: str, scope: str = "user", cmd: str = "bash"):
-    session = await _authenticate_websocket(websocket)
-    if session is None:
-        logger.warning("Rejected unauthenticated /ws/exec connection")
-        await websocket.close(code=4401)
-        return
-    # An interactive shell runs arbitrary commands inside the container, and
-    # with scope=global it runs them through sudo, so it needs the same editor
-    # role the mutating HTTP routes require. /ws/logs stays open to viewers
-    # because it is read-only.
-    if session.get("role") != "editor":
-        logger.warning("Rejected non-editor /ws/exec connection")
-        await websocket.close(code=4403)
-        return
-    await exec_terminal_over_websocket(websocket, server_id, container_name, scope, cmd)

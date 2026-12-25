@@ -3,6 +3,7 @@ import asyncio
 import logging
 from unittest.mock import AsyncMock, MagicMock
 from fastapi import WebSocket, WebSocketDisconnect
+from api.routers import websockets
 from api import auth
 from api.sockets import (
     ConnectionManager,
@@ -13,7 +14,6 @@ from api.sockets import (
     _CONTAINER_NAME_RE,
     _build_exec_command,
 )
-from api import routes as api_routes
 from tests.accounts import create_user
 
 @pytest.fixture
@@ -508,9 +508,9 @@ async def test_ws_logs_rejects_unauthenticated(unauth_ws, monkeypatch):
     async def fake_stream(*args, **kwargs):
         called["hit"] = True
 
-    monkeypatch.setattr(api_routes, "stream_logs_over_websocket", fake_stream)
+    monkeypatch.setattr(websockets, "stream_logs_over_websocket", fake_stream)
 
-    await api_routes.websocket_logs(unauth_ws, server_id=1, unit_name="my.service")
+    await websockets.websocket_logs(unauth_ws, server_id=1, unit_name="my.service")
 
     unauth_ws.close.assert_awaited_once()
     assert unauth_ws.close.call_args.kwargs.get("code") == 4401 or unauth_ws.close.call_args.args == (4401,)
@@ -527,9 +527,9 @@ async def test_ws_exec_rejects_unauthenticated(unauth_ws, monkeypatch):
     async def fake_exec(*args, **kwargs):
         called["hit"] = True
 
-    monkeypatch.setattr(api_routes, "exec_terminal_over_websocket", fake_exec)
+    monkeypatch.setattr(websockets, "exec_terminal_over_websocket", fake_exec)
 
-    await api_routes.websocket_exec(unauth_ws, server_id=1, container_name="myapp")
+    await websockets.websocket_exec(unauth_ws, server_id=1, container_name="myapp")
 
     unauth_ws.close.assert_awaited_once()
     assert called["hit"] is False
@@ -545,9 +545,9 @@ async def test_ws_logs_accepts_valid_session(authed_ws, monkeypatch):
     async def fake_stream(ws, server_id, unit_name, scope, since=None):
         called["hit"] = True
 
-    monkeypatch.setattr(api_routes, "stream_logs_over_websocket", fake_stream)
+    monkeypatch.setattr(websockets, "stream_logs_over_websocket", fake_stream)
 
-    await api_routes.websocket_logs(authed_ws, server_id=1, unit_name="my.service")
+    await websockets.websocket_logs(authed_ws, server_id=1, unit_name="my.service")
 
     authed_ws.close.assert_not_called()
     assert called["hit"] is True
@@ -563,9 +563,9 @@ async def test_ws_exec_accepts_valid_session(authed_ws, monkeypatch):
     async def fake_exec(ws, server_id, container_name, scope, cmd):
         called["hit"] = True
 
-    monkeypatch.setattr(api_routes, "exec_terminal_over_websocket", fake_exec)
+    monkeypatch.setattr(websockets, "exec_terminal_over_websocket", fake_exec)
 
-    await api_routes.websocket_exec(authed_ws, server_id=1, container_name="myapp")
+    await websockets.websocket_exec(authed_ws, server_id=1, container_name="myapp")
 
     authed_ws.close.assert_not_called()
     assert called["hit"] is True
@@ -581,9 +581,9 @@ async def test_ws_exec_rejects_viewer_role(viewer_ws, monkeypatch):
     async def fake_exec(*args, **kwargs):
         called["hit"] = True
 
-    monkeypatch.setattr(api_routes, "exec_terminal_over_websocket", fake_exec)
+    monkeypatch.setattr(websockets, "exec_terminal_over_websocket", fake_exec)
 
-    await api_routes.websocket_exec(viewer_ws, server_id=1, container_name="myapp")
+    await websockets.websocket_exec(viewer_ws, server_id=1, container_name="myapp")
 
     viewer_ws.close.assert_awaited_once()
     assert viewer_ws.close.call_args.kwargs.get("code") == 4403 or viewer_ws.close.call_args.args == (4403,)
@@ -600,10 +600,10 @@ async def test_ws_logs_accepts_viewer_role(viewer_ws, monkeypatch):
     async def fake_stream(ws, server_id, unit_name, scope, since=None):
         called["hit"] = True
 
-    monkeypatch.setattr(api_routes, "stream_logs_over_websocket", fake_stream)
-    monkeypatch.setattr(api_routes, "is_managed_unit", AsyncMock(return_value=True))
+    monkeypatch.setattr(websockets, "stream_logs_over_websocket", fake_stream)
+    monkeypatch.setattr(websockets, "is_managed_unit", AsyncMock(return_value=True))
 
-    await api_routes.websocket_logs(viewer_ws, server_id=1, unit_name="my.service")
+    await websockets.websocket_logs(viewer_ws, server_id=1, unit_name="my.service")
 
     viewer_ws.close.assert_not_called()
     assert called["hit"] is True
@@ -741,9 +741,9 @@ async def test_ws_logs_dev_auto_login_bypasses_auth(unauth_ws, monkeypatch):
     async def fake_stream(*args, **kwargs):
         called["hit"] = True
 
-    monkeypatch.setattr(api_routes, "stream_logs_over_websocket", fake_stream)
+    monkeypatch.setattr(websockets, "stream_logs_over_websocket", fake_stream)
 
-    await api_routes.websocket_logs(unauth_ws, server_id=1, unit_name="my.service")
+    await websockets.websocket_logs(unauth_ws, server_id=1, unit_name="my.service")
 
     unauth_ws.close.assert_not_called()
     assert called["hit"] is True

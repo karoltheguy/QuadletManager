@@ -9,8 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+from api.routers import websockets
 from api import auth
-from api import routes
 from main import app
 from tests.accounts import PASSWORD, create_user, query, submit_login
 
@@ -190,8 +190,8 @@ def test_websockets_reject_a_revoked_session(client, monkeypatch, path):
     async def _must_not_run(websocket, *args, **kwargs):
         await websocket.accept()
 
-    monkeypatch.setattr(routes, "stream_logs_over_websocket", _must_not_run)
-    monkeypatch.setattr(routes, "exec_terminal_over_websocket", _must_not_run)
+    monkeypatch.setattr(websockets, "stream_logs_over_websocket", _must_not_run)
+    monkeypatch.setattr(websockets, "exec_terminal_over_websocket", _must_not_run)
     alice = _login(client, "alice")
     _send(client, alice, "GET", "/logout")
     client.cookies.clear()

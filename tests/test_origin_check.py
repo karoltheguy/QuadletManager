@@ -13,8 +13,8 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+from api.routers import websockets
 from api import auth
-from api import routes
 from core.config_loader import AppConfig
 from main import app
 from tests.accounts import PASSWORD, create_user
@@ -94,8 +94,8 @@ def test_websocket_from_another_origin_is_refused(client, monkeypatch, path):
     async def _must_not_run(websocket, *args, **kwargs):
         await websocket.accept()
 
-    monkeypatch.setattr(routes, "stream_logs_over_websocket", _must_not_run)
-    monkeypatch.setattr(routes, "exec_terminal_over_websocket", _must_not_run)
+    monkeypatch.setattr(websockets, "stream_logs_over_websocket", _must_not_run)
+    monkeypatch.setattr(websockets, "exec_terminal_over_websocket", _must_not_run)
     cookie = _login(client).cookies[auth.COOKIE_NAME]
     client.cookies.clear()
 
@@ -113,7 +113,7 @@ def test_websocket_from_the_app_itself_is_accepted(client, monkeypatch):
         await websocket.accept()
         await websocket.send_text("ok")
 
-    monkeypatch.setattr(routes, "stream_logs_over_websocket", _accept)
+    monkeypatch.setattr(websockets, "stream_logs_over_websocket", _accept)
     cookie = _login(client).cookies[auth.COOKIE_NAME]
     client.cookies.clear()
 
