@@ -15,14 +15,14 @@ Nothing about ordinary development changes:
 1. Branch off `main`.
 2. Open a PR. `tests.yml` runs, and `container-build.yml` builds the image
    without pushing it (`push:` is gated on the event not being a PR).
-3. Merge to `main`. That publishes `ghcr.io/karoltheguy/quadletmanager:beta`
+3. Merge to `main`. That publishes `ghcr.io/karoltheguy/quadletmanager:nightly`
    and `:main`, with an app version derived from the most recent tag
    as a prerelease of the *next* release: one commit past `v0.3.0`, run 514
    builds as `0.4.0-dev.514`.
 
-`beta` is a development build. It is **not** `latest`, and a release tag never
+`nightly` is a development build. It is **not** `latest`, and a release tag never
 moves it. Running `container-build.yml` by hand on another branch also moves
-`beta`, to that branch's build.
+`nightly`, to that branch's build.
 
 The version a `main` build reports is therefore always a minor ahead of the
 latest release, by design: `0.4.0-dev.N` means "after `0.3.0`, heading for
