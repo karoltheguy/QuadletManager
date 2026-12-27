@@ -185,6 +185,26 @@ def test_glance_bar_hidden_when_no_server_selected(page: Page):
 
 
 @pytest.mark.e2e
+def test_empty_state_follows_server_selection(page: Page):
+    """The "No server selected" message shows only while no server is selected.
+
+    Regression guard for issue #632: the message's own `display: flex` beat
+    `.hidden`, so it stayed on screen and shared the pane height with the
+    stats and charts.
+    """
+    open_monitor_pane(page, history=TWO_CONTAINER_HISTORY, servers=[(9001, "alpha")])
+    empty_state = page.locator("#monitoring-empty-state")
+    expect(empty_state).to_be_visible()
+
+    select_injected_server(page, 9001, option_count=2)
+    expect(empty_state).to_be_hidden()
+
+    page.locator("#monitoring-server-select").select_option("")
+    expect(empty_state).to_be_visible()
+    expect(page.locator("#monitoring-content")).to_be_hidden()
+
+
+@pytest.mark.e2e
 def test_monitoring_table_css(page: Page):
     """Test that the monitoring table has the correct CSS applied for alignment and padding"""
     open_monitor_pane(page)

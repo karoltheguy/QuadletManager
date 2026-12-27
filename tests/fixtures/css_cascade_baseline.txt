@@ -192,6 +192,7 @@
 .monitoring-empty-hint { font-size: 0.85rem; color: var(--text-muted); margin: 0; max-width: 28ch; }
 .monitoring-empty-state svg { width: 2.5rem; height: 2.5rem; opacity: 0.4; }
 .monitoring-empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; color: var(--text-muted); padding: 3rem 2rem; text-align: center; }
+.monitoring-empty-state.hidden { display: none; }
 .monitoring-empty-title { font-size: 1rem; font-weight: 600; color: var(--text-secondary); margin: 0; }
 .monitoring-pane .header-bar { padding: 1rem 1.5rem; background-color: var(--bg-surface); border-bottom: 1px solid var(--border-color); }
 .monitoring-pane { flex: 1; --monitor-block-pad: 1.75rem; --monitor-glance-pad: 1.25rem; --monitor-glance-gap: 1.5rem; --monitor-group-gap: 2.5rem; --monitor-section-gap: 1.75rem; --monitor-chart-h: clamp(8rem, 15vh, 14rem); background-color: var(--bg-surface); display: flex; flex-direction: column; }
