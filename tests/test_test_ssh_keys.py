@@ -19,8 +19,8 @@ PUBLIC_KEY = ".cache/test-ssh/id_ed25519.pub"
 # Split so this file does not match its own search.
 COMMITTED_KEY = "fixtures/" + "test_key"
 
-HOST_DOCKERFILES = ["Dockerfile.test.systemd", "Dockerfile.podman-host"]
-SSH_SERVICES = ["remote-systemd", "podman-host"]
+HOST_DOCKERFILES = ["Dockerfile.podman-host"]
+SSH_SERVICES = ["podman-host"]
 
 
 def _read(rel_path):

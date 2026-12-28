@@ -9,7 +9,7 @@ import pytest
 
 from services.quadlet_validator import _GENERATOR_PATHS
 from services.ssh_manager import pool
-from services.systemd_manager import ROOTLESS_ENV_PREFIX
+from services.systemd_manager import ROOTLESS_ENV_PREFIX, systemctl_action
 
 pytestmark = pytest.mark.podman
 
@@ -18,6 +18,12 @@ async def test_ssh_reaches_the_expected_account(podman_server, podman_target):
     """Sanity-check the connection before blaming anything more interesting."""
     whoami = await pool.execute_command(podman_server, "whoami", use_sudo=False)
     assert whoami.strip() == podman_target["user"]
+
+
+async def test_status_reports_a_running_global_unit(podman_server):
+    """`systemctl status` through sudo. sshd must be up, since we came in by it."""
+    status = await systemctl_action(podman_server, "status", "sshd.service", scope="global")
+    assert "Active: active (running)" in status
 
 
 async def test_host_runs_podman_5(podman_server):

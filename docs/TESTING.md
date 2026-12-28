@@ -258,8 +258,7 @@ other had just installed.
 costs a run rather than a debugging session. The check lives in a fixture rather
 than in `pytest_configure`, deliberately: a conftest is imported whenever its
 directory is *collected*, even when `-m` then deselects everything in it, so
-raising at configure time took down `unit`, `unmarked`, `integration` and `e2e`
-too.
+raising at configure time took down `unit`, `unmarked` and `e2e` too.
 
 `./scripts/podman-e2e.sh test` already gets this right. Use `-n0` if something
 in your environment adds `-n auto` for you.
@@ -312,7 +311,11 @@ third has a valid `ssh_key_id` and fails at the TCP layer, so it produces genuin
 Playwright's `get_by_role(name=...)` matches by substring, so a name that
 contains another server's name makes locators ambiguous.
 
-A journey that finds no `Podman Host` row at `QM_APP_URL` now skips with a
+Set `QM_REQUIRE_PODMAN_HOST=1` to make a missing host, SSH key or seeded row a
+failure instead of a skip. CI sets it for the `podman` job, because a job whose
+tests all skip still reports success.
+
+A journey that finds no `Podman Host` row at `QM_APP_URL` skips with a
 message naming the seeder, rather than failing as a UI assertion. An app that
 requires a login looks the same to that check, which reads the server list over
 plain HTTP with no cookie, so run the manual app with `DEV_AUTO_LOGIN=1`.

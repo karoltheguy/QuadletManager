@@ -57,20 +57,12 @@ jobs:
           # tests/conftest.py's pytest_sessionfinish hardcodes the same string
           # and must be kept in sync with it.
           - suite: unmarked
-            marker: "not unit and not integration and not e2e and not podman"
+            marker: "not unit and not e2e and not podman"
             needs_docker: false
             needs_playwright: false
             needs_node: false
             compose_profile: ""
             xdist_args: "-n auto"
-
-          - suite: integration
-            marker: integration
-            needs_docker: true
-            needs_playwright: false
-            needs_node: true
-            compose_profile: ""
-            xdist_args: "-n auto --dist=loadfile"
 
           - suite: e2e
             marker: e2e
@@ -404,6 +396,8 @@ jobs:
         id: run_tests
         env:
           QUADLET_MASTER_KEY: ${{ env.QUADLET_MASTER_KEY }}
+          # Without the host every podman test skips and the job is still green (#572).
+          QM_REQUIRE_PODMAN_HOST: ${{ matrix.suite == 'podman' && '1' || '' }}
         run: |
           mkdir -p test-results
 
@@ -496,7 +490,7 @@ jobs:
         run: |
           # Only suites that ran and uploaded results get a badge update, as
           # when this was a step in each leg.
-          for SUITE in unit integration e2e podman; do
+          for SUITE in unit e2e podman; do
             FILE="results/github-${SUITE}-test-results/outcome"
             [ -f "$FILE" ] || continue
             OUTCOME=$(cat "$FILE")
@@ -571,20 +565,12 @@ jobs:
           # tests/conftest.py's pytest_sessionfinish hardcodes the same string
           # and must be kept in sync with it.
           - suite: unmarked
-            marker: "not unit and not integration and not e2e and not podman"
+            marker: "not unit and not e2e and not podman"
             needs_docker: false
             needs_playwright: false
             needs_node: false
             compose_profile: ""
             xdist_args: "-n auto"
-
-          - suite: integration
-            marker: integration
-            needs_docker: true
-            needs_playwright: false
-            needs_node: true
-            compose_profile: ""
-            xdist_args: "-n auto --dist=loadfile"
 
           - suite: e2e
             marker: e2e

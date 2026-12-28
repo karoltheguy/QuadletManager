@@ -7,6 +7,7 @@ target, so adding a third costs one env lookup rather than a second code path.
     QM_PODMAN_HOST   default localhost:2223   "host:port", as servers.ip_address
     QM_PODMAN_USER   default editor           servers.ssh_user
     QM_PODMAN_KEY    default .cache/test-ssh/id_ed25519
+    QM_REQUIRE_PODMAN_HOST  when set, a missing host fails instead of skipping
     QM_PODMAN_FORCE  when set, proceed despite leftover e2e- files
 
 SAFETY. The loopback target runs against the developer's own machine and the
@@ -28,6 +29,7 @@ from core.crypto import encrypt_private_key
 from services.remote_fs import is_global_scope, quadlet_dir_for_scope
 from services.ssh_manager import pool
 from services.systemd_manager import systemctl_action
+from tests.podman_host_gate import skip_or_fail
 
 # The one safety rail the whole suite depends on. Changing it without changing
 # every fixture filename in tests/fixtures/quadlets/ disarms the teardown guard.
@@ -60,8 +62,8 @@ def refuse_parallel_execution() -> None:
     placement is the whole point. A conftest is imported whenever its
     directory is *collected*, even when every test in it is then deselected by
     -m, so a pytest_configure that raises here took down `unit`, `unmarked`,
-    `integration` and `e2e` as well, all of which legitimately run -n auto and
-    none of which go anywhere near this host.
+    and `e2e` as well, all of which legitimately run -n auto and none of which
+    go anywhere near this host.
     """
     worker_count = os.environ.get("PYTEST_XDIST_WORKER_COUNT")
     if worker_count and int(worker_count) > 1:
@@ -259,13 +261,44 @@ async def wait_for_active_state(
     )
 
 
+def find_podman_target() -> dict:
+    """Probe the host once and describe it. See podman_target for the details."""
+    refuse_parallel_execution()
+    host, port = target_host_port()
+    try:
+        with socket.create_connection((host, port), timeout=2):
+            pass
+    except OSError:
+        skip_or_fail(
+            f"No podman host on {host}:{port}. Start one with "
+            "`./scripts/podman-e2e.sh up`, or point QM_PODMAN_HOST at your own."
+        )
+    return {
+        "address": target_address(),
+        "host": host,
+        "port": port,
+        "user": os.environ.get("QM_PODMAN_USER", DEFAULT_USER),
+        "key_path": os.environ.get("QM_PODMAN_KEY", DEFAULT_KEY),
+    }
+
+
+def read_podman_key(key_path: str) -> str:
+    """The private key the suite logs in with; relative paths are from the repo root."""
+    path = Path(key_path)
+    if not path.is_absolute():
+        path = Path(__file__).resolve().parents[2] / path
+    if not path.exists():
+        skip_or_fail(f"SSH key not found at {path}; set QM_PODMAN_KEY.")
+    return path.read_text(encoding="utf-8")
+
+
 @pytest.fixture(scope="session")
 def podman_target():
     """Target coordinates, or skip if nothing is listening.
 
-    Skipping rather than failing matches the house convention in
-    tests/test_ssh_systemd_integration.py: a developer without the test host up
-    should get a skip, not a wall of red.
+    A developer without the test host up should get a skip, not a wall of red.
+    CI sets QM_REQUIRE_PODMAN_HOST, which makes it a failure: a job that skips
+    everything reports success (#572).
 
     Session-scoped for the probe below, not for the dict. The probe opens a TCP
     connection to sshd and closes it without ever speaking SSH, which is
@@ -282,23 +315,7 @@ def podman_target():
     session costs nothing. Keep it that way; a test that mutates it now leaks
     into every test after it.
     """
-    refuse_parallel_execution()
-    host, port = target_host_port()
-    try:
-        with socket.create_connection((host, port), timeout=2):
-            pass
-    except OSError:
-        pytest.skip(
-            f"No podman host on {host}:{port}. Start one with "
-            "`./scripts/podman-e2e.sh up`, or point QM_PODMAN_HOST at your own."
-        )
-    return {
-        "address": target_address(),
-        "host": host,
-        "port": port,
-        "user": os.environ.get("QM_PODMAN_USER", DEFAULT_USER),
-        "key_path": os.environ.get("QM_PODMAN_KEY", DEFAULT_KEY),
-    }
+    return find_podman_target()
 
 
 @pytest.fixture
@@ -312,13 +329,7 @@ async def podman_server(podman_target, isolated_database, monkeypatch):
     # Must match what the app would use; CI uses 64 zeros.
     monkeypatch.setenv("QUADLET_MASTER_KEY", "0" * 64)
 
-    key_path = Path(podman_target["key_path"])
-    if not key_path.is_absolute():
-        key_path = Path(__file__).resolve().parents[2] / key_path
-    if not key_path.exists():
-        pytest.skip(f"SSH key not found at {key_path}; set QM_PODMAN_KEY.")
-
-    encrypted = encrypt_private_key(key_path.read_text(encoding="utf-8"))
+    encrypted = encrypt_private_key(read_podman_key(podman_target["key_path"]))
 
     async with aiosqlite.connect(str(isolated_database)) as db:
         cursor = await db.execute(

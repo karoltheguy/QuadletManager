@@ -1,9 +1,5 @@
 # A real Podman 5 host, over SSH, with real systemd and a real quadlet generator.
 #
-# This exists alongside Dockerfile.test.systemd rather than replacing it. That
-# image (Ubuntu 22.04 + systemd + sshd, no podman) backs the `integration`
-# suite; changing it would ripple into tests unrelated to this one.
-#
 # Fedora is the base because it ships podman 5 and the quadlet generator in the
 # distro packages, so the version is pinned by the base image tag rather than by
 # a third-party repo. The build asserts the major version below, so bumping
@@ -73,9 +69,8 @@ RUN test -x /usr/lib/systemd/system-generators/podman-system-generator \
     || test -x /usr/libexec/podman/quadlet \
     || (echo "no quadlet generator at either _GENERATOR_PATHS entry"; exit 1)
 
-# 'editor' with passwordless sudo, matching Dockerfile.test.systemd so the two
-# fake hosts are interchangeable from the test's point of view. The uid is
-# pinned because the linger and image-preload units below refer to /run/user/1000.
+# 'editor' with passwordless sudo. The uid is pinned because the linger and
+# image-preload units below refer to /run/user/1000.
 RUN useradd -m -u 1000 -s /bin/bash editor \
     && echo "editor:password" | chpasswd \
     && usermod -aG wheel editor \
