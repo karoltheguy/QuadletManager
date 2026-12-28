@@ -13,6 +13,6 @@
 
 ## Progress & Memory
 * **Phase:** Project Complete! All requirements, testing, RGBAC, UI, and configuration are fulfilled.
-* **Current Action:** Finalized deployment documentation (SETUP.MD) with configuration details, app login info, and passwordless sudo setups. Checked off final items in PLAN.MD.
+* **Current Action:** Finalized deployment documentation (SETUP.MD) with configuration details, app login info, and passwordless sudo setups.
 * **Next Steps:** Open to new feature requests, patches, or maintenance tasks.
 * **Testing:** E2E, Unit, and Integration tests are all functional and the app meets the design requirements.
