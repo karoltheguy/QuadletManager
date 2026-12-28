@@ -11,8 +11,8 @@ anything larger, open an issue first so we don't both build the same thing.
 
 ## Getting set up
 
-**You need:** Python 3.15+, Node.js 26+, and a container engine (Docker or
-Podman with `docker compose` available) for the integration and browser tests.
+**You need:** Python 3.15+, Node.js 26+, and Podman if you want to run
+the `podman` test suite.
 
 ```bash
 git clone https://github.com/karoltheguy/QuadletManager.git
@@ -84,14 +84,13 @@ See [docs/SETUP.MD](docs/SETUP.MD) if you want to point it at a real server.
 
 ## Running the tests
 
-CI splits the suite into five jobs by pytest marker. Running the same split
+CI splits the suite into four jobs by pytest marker. Running the same split
 locally is the most reliable way to know your PR will go green:
 
 | Suite | Command | Needs |
 |---|---|---|
 | `unit` | `python -m pytest tests/ -m unit -n auto` | nothing |
-| `unmarked` | `python -m pytest tests/ -m "not unit and not integration and not e2e and not podman" -n auto` | nothing |
-| `integration` | `python -m pytest tests/ -m integration -n auto --dist=loadfile` | mock environment |
+| `unmarked` | `python -m pytest tests/ -m "not unit and not e2e and not podman" -n auto` | nothing |
 | `e2e` | `./scripts/browser-e2e.sh test` | Chromium |
 | `podman` | `./scripts/podman-e2e.sh test` | a live Podman 5 host |
 
@@ -107,18 +106,11 @@ removed on exit. See docs/TESTING.md for what it does and how to point the suite
 at an app you already have. CI runs the same suite under compose instead; three
 reorder tests skip locally because the seeder creates only one server.
 
-For `integration`, start the mock environment first. It boots a
-container running real systemd to stand in for a remote host:
+Run `playwright install chromium` once before either browser suite (`e2e` and
+`podman`).
 
-```bash
-./scripts/gen-test-ssh-key.sh        # the fake host trusts only this key
-docker compose -f docker-compose.test.yml up -d --build --force-recreate
-playwright install chromium          # one-time, for e2e only
-# ... run tests ...
-docker compose -f docker-compose.test.yml down -v
-```
-
-The `podman` suite is the exception: it does not use compose locally.
+The `podman` suite runs against a container with real systemd and Podman 5,
+standing in for a remote host:
 
 ```bash
 sudo ./scripts/podman-e2e.sh up      # build and boot a real Podman 5 host
@@ -126,11 +118,9 @@ sudo ./scripts/podman-e2e.sh up      # build and boot a real Podman 5 host
 sudo ./scripts/podman-e2e.sh down
 ```
 
-That matters if you are on a podman-only machine, where no compose provider is
-installed and the three compose-based suites cannot run at all. The podman suite
-still can, and `scripts/podman-e2e.sh setup-local` offers a second target that
-runs against your own podman with no nesting. Both targets and their safety
-rails are documented in [docs/TESTING.md](docs/TESTING.md#podman-tests).
+No suite needs a compose provider locally. `scripts/podman-e2e.sh setup-local`
+offers a second target that runs against your own podman with no nesting. Both
+targets and their safety rails are documented in [docs/TESTING.md](docs/TESTING.md#podman-tests).
 
 **Use `python -m pytest`, not bare `pytest`.** The `python -m` form puts the
 current directory on `sys.path`, which is what makes the top-level `core/`,
@@ -146,7 +136,7 @@ time. Read that section before writing an E2E test.
 
 ### Marking new tests
 
-Anything that needs Docker gets `@pytest.mark.integration`; anything driving a
+Anything that needs a real server gets `@pytest.mark.podman`; anything driving a
 browser gets `@pytest.mark.e2e`; fast mocked tests get `@pytest.mark.unit`.
 Unmarked tests still run (they land in the `unmarked` job), but marking is
 better, because it keeps the fast lane fast.
@@ -164,7 +154,7 @@ the same one every change goes through.
 2. Make the change, with a test that fails before it and passes after.
 3. Push and open a PR. Say what problem it solves. The diff already shows
    what you did, so spend the words on why.
-4. Wait for checks. The five test suites, the container build and the commit
+4. Wait for checks. The four test suites, the container build and the commit
    message check must pass.
    Codacy, SonarCloud, CodeQL and GitGuardian also report; they're advisory,
    but a legitimate finding should be addressed rather than ignored.

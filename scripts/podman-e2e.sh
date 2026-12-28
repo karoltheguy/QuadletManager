@@ -108,7 +108,7 @@ cmd_up() {
 
     log "Starting $CONTAINER on port $SSH_PORT"
     # --privileged + /dev/fuse: required to run podman inside this container.
-    #   Same accepted, test-only risk as remote-systemd (see #159).
+    #   Accepted, test-only risk (see #159).
     # --cgroupns=private: let the nested systemd own its own cgroup namespace.
     #   Deliberately no /sys/fs/cgroup bind mount. On a cgroup v2 host that
     #   read-only bind prevents nested podman from delegating cgroups.

@@ -125,7 +125,7 @@ def pytest_collection_modifyitems(config, items):
 # .github/workflows/tests.yml, in both matrix blocks. The two are matched by
 # string equality below, so a change to one without the other silently stops
 # the exit-5 conversion and the job goes red on an empty collection.
-UNMARKED_MARKEXPR = "not unit and not integration and not e2e and not podman"
+UNMARKED_MARKEXPR = "not unit and not e2e and not podman"
 
 
 def pytest_sessionfinish(session, exitstatus):

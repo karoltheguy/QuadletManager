@@ -14,6 +14,8 @@ import tempfile
 import urllib.request
 
 from tests.app_url import BASE_URL
+from tests.podman_host_gate import skip_or_fail
+
 SERVER_LABEL = "Podman Host"
 
 # Same env contract as tests/podman/conftest.py.
@@ -118,10 +120,8 @@ def podman_host_is_seeded(base_url: str) -> bool:
 
 
 def skip_unless_seeded(base_url: str) -> None:
-    import pytest
-
     if not podman_host_is_seeded(base_url):
-        pytest.skip(
+        skip_or_fail(
             f"no server named '{SERVER_LABEL}' at {base_url}; seed it with "
             "scripts/seed_test_db.py (an app that requires a login looks the "
             "same from here, since this check reads plain HTTP with no cookie)"

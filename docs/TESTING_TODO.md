@@ -289,11 +289,6 @@ that test as a plain regression guard.
 
 ## Smaller notes
 
-* **The compose-based suites cannot run on a podman-only machine.** No compose
-  provider is installed, so `integration` and `e2e` are unrunnable locally there.
-  Pre-existing, and not introduced by the podman work, but it means a
-  contributor on such a machine can only run three of the five suites. The
-  podman suite is deliberately compose-free for this reason.
 * **`UNMARKED_MARKEXPR` is duplicated by design.** It appears in
   `tests/conftest.py` and twice in `.github/workflows/tests.yml`, pinned
   together by `tests/test_unmarked_marker_sync.py`. If a cleaner mechanism turns

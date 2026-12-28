@@ -3,7 +3,7 @@
 # <img src="static/img/quadlet-manager-app-icon.svg" alt="" width="128" height="128" align="absmiddle"> QuadletManager
 
 ![Unit Tests](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/karoltheguy/QuadletManager/badges/unit.json)
-![Integration Tests](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/karoltheguy/QuadletManager/badges/integration.json)
+![Podman Tests](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/karoltheguy/QuadletManager/badges/podman.json)
 ![E2E Tests](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/karoltheguy/QuadletManager/badges/e2e.json)
 [![codecov](https://codecov.io/gh/karoltheguy/QuadletManager/graph/badge.svg?token=DAR89FXIAK)](https://codecov.io/gh/karoltheguy/QuadletManager)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/11bd2708ab264c1fabeb8cbd313c6414)](https://app.codacy.com/gh/karoltheguy/QuadletManager/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
