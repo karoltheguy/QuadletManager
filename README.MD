@@ -8,16 +8,16 @@
 [![codecov](https://codecov.io/gh/karoltheguy/QuadletManager/graph/badge.svg?token=DAR89FXIAK)](https://codecov.io/gh/karoltheguy/QuadletManager)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/11bd2708ab264c1fabeb8cbd313c6414)](https://app.codacy.com/gh/karoltheguy/QuadletManager/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 
-Manage Podman Quadlets across multiple Linux servers through SSH connections.
+Manage Podman quadlets on remote Linux servers over SSH.
 
 </div>
 
 **Disclaimer**
-This has been developed with help of Claude and Gemini.
-I'm an old timer developer with most experience in c# then c++, not much frontend development except for ugly UI with .Net or QT.
+This has been developed with help from Claude and Gemini.
+I'm an old-timer developer with most experience in C# then C++, not much frontend development except for ugly UIs with .NET or Qt.
 All the above led me to choose htmx and python. I felt that htmx left most of the power to the backend and also less learning for me to assure a minimum learning to perform proper QA.
 
-I first started my development in my homelab Forgejo repository but as I want to be as transparent as possible, I've transfered everything in Github (all issues and Git commit history).
+I first started my development in my homelab Forgejo repository but as I want to be as transparent as possible, I've transferred everything to GitHub (all issues and Git commit history).
 
 ## Features
 
@@ -72,7 +72,7 @@ source venv/bin/activate
 pip install --only-binary :all: --require-hashes -r requirements.txt
 ```
 
-Omit the `git checkout` to track `main`, which is the development branch.
+Omit `git checkout` to use the default `main` branch.
 
 ### Container (Docker Compose)
 
@@ -99,14 +99,14 @@ podman pull ghcr.io/karoltheguy/quadletmanager:latest
 
 | Tag | Points at |
 |-----|-----------|
-| `latest` | The newest release, whatever its version number |
+| `latest` | Latest released version |
 | `0.3` | The newest patch in the `0.3.x` series |
 | `0.3.0` | That exact release |
-| `nightly` | The newest development build, ahead of the latest release. Most likely to break |
-| `main` | The newest build of the `main` branch. Normally the same image as `nightly` |
+| `nightly` | Latest development build; may be unstable |
+| `main` | Latest build from `main`; usually the same as `nightly` |
 
-Pin to `0.3` or an exact version for production. Releases before `1.0.0` may
-make breaking changes in a minor bump, so `latest` can move across one without
+Use `0.3` or an exact release for production. Before 1.0.0, minor releases can
+include breaking changes, so `latest` can jump across a breaking change without
 warning.
 
 `docker-compose.yml` and `quadletmanager.container` build or reference a local
@@ -123,7 +123,7 @@ The master key is used to encrypt and decrypt SSH private keys stored in the dat
 export QUADLET_MASTER_KEY=$(openssl rand -hex 32)
 ```
 
-If unset, a dev key is auto-generated and persisted to `master.key` (mode 0600) next to `quadlets.db`, so restarts reuse the same key. Treat `master.key` like the database itself: back it up alongside `quadlets.db` and keep it out of version control, since anyone with `master.key` can decrypt the stored SSH private keys.
+If unset, QuadletManager generates a development key and saves it in `master.key` (mode `0600`) beside `quadlets.db`; restarts reuse that key. Back up `master.key` with the database and do not commit it. Anyone who obtains `master.key` can decrypt the stored SSH private keys.
 
 ### config.yaml
 
@@ -203,7 +203,7 @@ The rules themselves are listed and explained in
 
 ## Testing
 
-See [docs/TESTING.md](docs/TESTING.md) for the full testing guide.
+Testing guide: [docs/TESTING.md](docs/TESTING.md)
 
 ### Unit Tests
 
@@ -243,7 +243,7 @@ flowchart TD
 - **Database**: SQLite with AES-256-GCM encrypted SSH key storage
 - **Real-time**: Server-Sent Events for stats/sync updates, WebSocket for log streaming
 
-Full architecture documentation: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+Architecture details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ## API Reference
 
@@ -264,12 +264,11 @@ Full architecture documentation: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 | GET | `/api/events` | SSE stream for real-time updates |
 | WS | `/ws/logs/{server_id}/{unit_name}` | Log streaming |
 
-Full API documentation: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#api-reference)
+API reference: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#api-reference)
 
 ## Contributing
 
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup,
-how to run the four test suites the way CI does, and the pull request process.
+Development setup and pull requests: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Documentation
 
