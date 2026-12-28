@@ -406,3 +406,41 @@ def test_swap_during_debounce_produces_no_page_error(page: Page):
         f"Expected no console/page errors from a pending debounced lint racing "
         f"a pane swap, got: {errors!r}"
     )
+
+
+@pytest.mark.e2e
+def test_wait_for_editor_leaves_a_half_loaded_monaco_alone(page: Page):
+    """wait_for_editor() must not call Monaco before all its scripts have run.
+
+    `window.monaco` appears one script before the last of Monaco's services are
+    registered. Calling it in that gap starts Monaco without them, and the
+    editor then throws "unknown service" errors no user can trigger (#641).
+    Holding back the script that registers them makes the gap certain.
+    """
+    editor_html = render_editor_pane("web.container", "[Container]\nImage=nginx\n")
+    page.route(
+        "**/api/file/**",
+        lambda route: route.fulfill(status=200, headers={"Content-Type": "text/html"}, body=editor_html),
+    )
+    delayed = []
+
+    def delay_script(route):
+        delayed.append(route.request.url)
+        page.wait_for_timeout(500)
+        route.continue_()
+
+    page.route("**/monaco/vs/toggleHighContrast-*.js", delay_script)
+
+    try:
+        page.goto(BASE_URL + "/")
+    except Exception:
+        pytest.skip("Backend is not running locally on 8000 for E2E tests.")
+
+    _swap_editor_pane(page, 1, "/etc/containers/systemd/web.container", "global", "web.container")
+    _wait_for_editor(page, "web.container")
+    # The errors come from editor features Monaco starts once it is idle.
+    page.wait_for_timeout(1500)
+
+    assert delayed, "No script was delayed: Monaco's chunk names changed, so this test checks nothing"
+    errors = app_console_errors(page._console_logs)
+    assert not errors, f"wait_for_editor() started Monaco too early, got: {errors!r}"

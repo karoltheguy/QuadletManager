@@ -20,11 +20,16 @@ def wait_for_editor(page, file_name=None, timeout=15_000):
 
     Waiting on the file name matters after a swap: the previous pane's frame
     stays attached, with a loaded model, until htmx replaces it.
+
+    `window.monaco` alone does not mean Monaco is ready: it appears one script
+    before the last services are registered, and calling it then starts Monaco
+    without them (#641). The frame creates `.monaco-editor` only once every
+    script has run, so look for that before touching `monaco`.
     """
     handle = page.wait_for_selector(frame_selector(file_name), state="attached", timeout=timeout)
     frame = handle.content_frame()
     frame.wait_for_function(
-        "(name) => window.monaco !== undefined && monaco.editor.getModels().some("
+        "(name) => document.querySelector('.monaco-editor') !== null && monaco.editor.getModels().some("
         "m => name === null || m.uri.path.endsWith('/' + name))",
         arg=file_name,
         timeout=timeout,
