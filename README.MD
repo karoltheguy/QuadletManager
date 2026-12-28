@@ -227,42 +227,9 @@ PYTHONPATH=. pytest tests/ --ignore=tests/e2e/ --cov=. --cov-report=term-missing
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    Browser["Browser (HTMX/Monaco/Chart.js)"] --> FastAPI["FastAPI Server"]
-    FastAPI --> Sync["Sync Engine"]
-    FastAPI --> Stats["Stats Engine"]
-    FastAPI --> SSH["SSH Manager (Connection Pool)"]
-    Sync --> Remote["Remote Linux Servers (systemd + podman)"]
-    Stats --> Remote
-    SSH --> Remote
-```
-
-- **Backend**: FastAPI (Python) with asyncssh for SSH connection pooling
-- **Frontend**: HTMX for server-driven UI updates, Monaco Editor for file editing, Chart.js for resource visualization
-- **Database**: SQLite with AES-256-GCM encrypted SSH key storage
-- **Real-time**: Server-Sent Events for stats/sync updates, WebSocket for log streaming
-
 Architecture details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ## API Reference
-
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | `/login` | Submit credentials |
-| GET | `/logout` | End all of the user's sessions |
-| GET | `/` | Main dashboard |
-| GET | `/api/servers` | Server list |
-| GET | `/api/quadlets/{server_id}` | File tree for a server |
-| GET | `/api/file/{server_id}` | File content |
-| POST | `/api/save` | Save file content |
-| POST | `/api/create` | Create new quadlet |
-| GET | `/api/systemctl/status/{server_id}` | Get unit status |
-| POST | `/api/systemctl/{server_id}` | Execute systemctl action (start/stop/restart) |
-| POST | `/api/pod-action/{server_id}` | Execute pod action |
-| GET | `/api/health/history/{server_id}` | Container health history |
-| GET | `/api/events` | SSE stream for real-time updates |
-| WS | `/ws/logs/{server_id}/{unit_name}` | Log streaming |
 
 API reference: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#api-reference)
 
