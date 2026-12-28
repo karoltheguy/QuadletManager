@@ -1,4 +1,3 @@
-In this project, I need you to create a plan in PLAN.MD which will include the implementation of all the below items.
 As I want you to push commits interatively so we can keep a history of features you add and changes you make.
 Write yourself memories MEMORIES.MD so we can continue what was started in later time.
 
