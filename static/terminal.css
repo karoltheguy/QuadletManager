@@ -20,6 +20,9 @@
     gap: 0.5rem;
 }
 
+/* Outranks .hidden from components.css, which loads earlier */
+.terminal-controls.hidden { display: none; }
+
 .terminal-label {
     font-size: 0.8rem;
     color: var(--text-muted);
@@ -308,6 +311,9 @@ body.view-settings #bottom-panel-resize-handle { display: none !important; }
     align-items: center;
     gap: 0.5rem;
 }
+
+/* Outranks .hidden from components.css, which loads earlier */
+.logs-controls.hidden { display: none; }
 
 .logs-controls .btn {
     padding: 0.4rem 0.8rem;
