@@ -80,7 +80,8 @@ def test_log_streaming_ui(page: Page, seeded_podman_host):
         file_btn.wait_for(timeout=30000)
         file_btn.click()
 
-        # Wait for Tail Logs button to appear in the inspector
+        # Tail Logs is in the bottom panel's Logs controls, shown only on that tab
+        page.click(".bottom-tab[data-pane='logs']")
         page.wait_for_selector("#toggle-logs-btn", timeout=10000)
 
         btn = page.locator("#toggle-logs-btn")
