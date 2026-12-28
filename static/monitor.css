@@ -29,6 +29,9 @@
   text-align: center;
 }
 
+/* Outranks .hidden from components.css, which loads earlier */
+.monitoring-empty-state.hidden { display: none; }
+
 .monitoring-empty-state svg {
   width: 2.5rem;
   height: 2.5rem;
