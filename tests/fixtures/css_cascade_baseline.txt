@@ -152,6 +152,7 @@
 .logo-for-light-bg { display: none; }
 .logs-controls .btn { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
 .logs-controls { display: flex; align-items: center; gap: 0.5rem; }
+.logs-controls.hidden { display: none; }
 .main-content, .settings-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-y: auto; }
 .mb-0 { margin-bottom: 0; }
 .mb-1 { margin-bottom: 0.25rem; }
@@ -355,6 +356,7 @@
 .terminal-conn-tabs:not(.has-tabs) { display: none; }
 .terminal-controls .btn { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
 .terminal-controls { display: flex; flex-direction: row; align-items: center; gap: 0.5rem; }
+.terminal-controls.hidden { display: none; }
 .terminal-custom-cmd-row .form-control { width: 100%; }
 .terminal-custom-cmd-row { flex: 1; min-width: 120px; }
 .terminal-empty-state { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: 0.83rem; font-style: italic; padding: 1rem; }
