@@ -79,7 +79,7 @@ async def _overview_containers(db, server_id: int) -> list[dict]:
 @router.get("/api/overview", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
 async def api_overview(request: Request, role: str = Depends(get_current_user_role)):
     """Return the fleet-level overview partial for HTMX polling."""
-    async with get_db_connection() as db, db.execute("SELECT id, name FROM servers") as cursor:
+    async with get_db_connection() as db, db.execute("SELECT id, name FROM servers ORDER BY position") as cursor:
         server_rows = await cursor.fetchall()
 
         servers = []

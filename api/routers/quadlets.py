@@ -240,7 +240,7 @@ async def new_file_modal(request: Request, server_id: int | None = None, role: s
     if role != "editor":
         return HTMLResponse("<div class='bg-red-600 p-2 rounded'>Permission denied</div>", status_code=403)
 
-    async with get_db_connection() as db, db.execute("SELECT id, name FROM servers") as cursor:
+    async with get_db_connection() as db, db.execute("SELECT id, name FROM servers ORDER BY position") as cursor:
         servers = await cursor.fetchall()
 
     return templates.TemplateResponse(request, "partials/modal_new.html", {
