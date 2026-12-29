@@ -112,7 +112,8 @@ cmd_test() {
         log "QM_APP_URL is already set; using the app at $QM_APP_URL"
     fi
     log "pytest -m e2e against $QM_APP_URL"
-    PYTHONPATH=. "$PYTHON" -m pytest tests/ -m e2e "$@"
+    # Not a plain `tests/`: that would be collected on top of a path in "$@".
+    PYTHONPATH=. "$PYTHON" -m pytest -o testpaths=tests -m e2e "$@"
 }
 
 cmd_app() {
