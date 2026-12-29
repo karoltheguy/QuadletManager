@@ -342,7 +342,8 @@ cmd_test() {
         log "QM_APP_URL is already set; using the app at $QM_APP_URL"
     fi
     log "pytest -m podman against $(target_user)@$(target_host):$(target_port)"
-    PYTHONPATH=. python -m pytest tests/ -m podman "$@"
+    # Not a plain `tests/`: that would be collected on top of a path in "$@".
+    PYTHONPATH=. python -m pytest -o testpaths=tests -m podman "$@"
 }
 
 # --------------------------------------------------------------------------
