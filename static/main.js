@@ -170,6 +170,26 @@ async function checkQuadletStartup(watchId, start) {
     }
 }
 
+// Watch a start only once the server has accepted it: a refused save or a start
+// that failed at once has already shown its own message (#652). This listens on
+// the request, because htmx's own afterRequest event is lost when another file
+// is opened meanwhile and the button leaves the page.
+function watchAcceptedStart(xhr, action, start) {
+    const watchId = start.serverId + ':' + start.stem;
+    xhr.addEventListener('load', function() {
+        if (xhr.status < 200 || xhr.status >= 300) return;
+        if (action === 'save') {
+            // /api/save answers 200 for a refused save too, but without a trigger.
+            if (!xhr.getResponseHeader('HX-Trigger')) return;
+            manualStops.delete(watchId);
+        }
+        // Stopped while the start was still waiting for its answer.
+        if (manualStops.has(watchId)) return;
+        cancelStartupCheck(watchId);
+        scheduleStartupCheck(watchId, start);
+    });
+}
+
 document.body.addEventListener('htmx:beforeRequest', function(evt) {
     const path = evt.detail.pathInfo.requestPath;
     const params = evt.detail.requestConfig.parameters || {};
@@ -191,7 +211,7 @@ document.body.addEventListener('htmx:beforeRequest', function(evt) {
         unitName = params.unit_name || '';
         serverId = Number.parseInt(params.server_id, 10);
         scope = params.scope || '';
-        action = 'restart'; // saving implies a restart
+        action = 'save';
         quadletType = params.quadlet_type || '';
     }
 
@@ -205,7 +225,10 @@ document.body.addEventListener('htmx:beforeRequest', function(evt) {
         } else if (action === 'start' || action === 'restart') {
             manualStops.delete(watchId);
             cancelStartupCheck(watchId);
-            scheduleStartupCheck(watchId, { stem, unit: unitName, serverId, scope });
+        }
+        // Not every request here starts something: the status polls pass through too.
+        if (['start', 'restart', 'save'].includes(action)) {
+            watchAcceptedStart(evt.detail.xhr, action, { stem, unit: unitName, serverId, scope });
         }
     }
 });
