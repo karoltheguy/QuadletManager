@@ -817,7 +817,7 @@ Every event is deliberately broadcast to **every** connected client, including `
 ### Browser Notifications
 
 The frontend leverages the native HTML5 Notification API to alert users of state changes even when the dashboard tab is in the background:
-- **Action Watches**: When a user triggers `start`, `restart`, or `save`, the frontend reads the unit's status 5 seconds later and notifies success or failure from its `X-Unit-State` header. While the unit is still changing state, for example downloading its image, it looks again every 5 seconds instead (#651).
+- **Action Watches**: When a user triggers `start`, `restart`, or `save`, the frontend reads the unit's status 5 seconds after the server accepts the request (a refused one sends no notification, #652) and notifies success or failure from its `X-Unit-State` header. While the unit is still changing state, for example downloading its image, it looks again every 5 seconds instead (#651).
 - **Spontaneous Failures**: By diffing the set of running containers on every SSE `stats_update`, the application alerts the user globally if a quadlet stops or fails unexpectedly without manual intervention.
 
 ### WebSocket (Logs)
