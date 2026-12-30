@@ -7,9 +7,7 @@
         <span>{{ scope }} Scope</span>
         {% if user_role == 'editor' %}
         <button class="scope-auto-update-btn"
-                hx-get="/api/auto-update/{{ server_id }}/preview?scope={{ scope }}"
-                hx-target="body"
-                hx-swap="beforeend"
+                data-action="open-auto-update" data-server-id="{{ server_id }}" data-scope="{{ scope }}"
                 title="Check for image updates ({{ scope }} scope)"
                 aria-label="Check for image updates ({{ scope }} scope)">&#x21bb;</button>
         {% endif %}

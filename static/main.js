@@ -9,6 +9,7 @@ import { toggleTheme, toggleDensity, initDensityRadio, toggleEditorTheme,
 import { showToast } from '@qm/toast';
 import { layoutEditor } from '@qm/editor_bridge';
 import { initModalDismissal, dismissModal } from '@qm/modals';
+import { openAutoUpdate, showAutoUpdateError, initAutoUpdate } from '@qm/auto_update';
 import { toggleServerEdit, initServerReorder, initServerListRetry } from '@qm/settings';
 import { openBottomPanel, toggleBottomPanel, toggleBottomPanelExpand, toggleBottomPanelMaximize,
          switchBottomTab, initResizableHandles, initPanel } from '@qm/panel';
@@ -253,6 +254,7 @@ document.body.addEventListener('htmx:responseError', function(evt) {
         message = 'Request failed (HTTP ' + xhr.status + ')';
     }
 
+    if (showAutoUpdateError(evt.detail.target, message)) return;
     showToast(message, 'danger');
 });
 
@@ -408,6 +410,9 @@ const delegatedActions = {
   },
   'toggle-server-edit': function(btn) {
     toggleServerEdit(btn.dataset.serverId);
+  },
+  'open-auto-update': function(btn) {
+    openAutoUpdate(btn);
   },
   'dismiss-modal': function(btn) {
     dismissModal(btn);
@@ -665,6 +670,7 @@ function softRefresh() {
 }
 
 initModalDismissal();
+initAutoUpdate();
 initServerReorder();
 initServerListRetry();
 initEditor();

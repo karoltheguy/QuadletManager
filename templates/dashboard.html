@@ -557,6 +557,24 @@
 
     </div><!-- /.app-container -->
 
+    {# Cloned by static/modules/auto_update.js, so the window opens before podman answers (#630).
+       The short delay lets screen readers register the status area before its text is set. #}
+    <template id="auto-update-template">
+        <div id="auto-update-modal" class="modal-overlay is-waiting">
+            <div class="modal-content modal-wide" role="dialog" aria-labelledby="auto-update-title">
+                <h2 id="auto-update-title" class="panel-title mb-4">Auto-update (<span class="auto-update-scope"></span> scope)</h2>
+                <div class="flex items-center gap-2">
+                    <span class="auto-update-hourglass" aria-hidden="true">&#x23F3;</span>
+                    <span role="status"></span>
+                </div>
+                <div class="auto-update-waiting-actions flex justify-end space-x-2 mt-6">
+                    <button type="button" class="btn btn-secondary" data-action="dismiss-modal">Close</button>
+                </div>
+                <div id="auto-update-body" hx-trigger="load delay:50ms" hx-target="this" hx-swap="innerHTML"></div>
+            </div>
+        </div>
+    </template>
+
     <script type="module" src="{{ asset_url('main.js') }}"></script>
 </body>
 </html>

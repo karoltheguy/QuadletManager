@@ -7,7 +7,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from api.auth import _get_session, get_current_user_role
 from api.responses import (
@@ -144,19 +144,19 @@ def _auto_update_refusal(scope: str, role: str) -> HTMLResponse | None:
 
 
 async def _auto_update_response(request: Request, server_id: int, scope: str, *, dry_run: bool):
-    """Run auto-update and render the preview modal or the results (#519).
+    """Run auto-update and render the results for the open window (#519).
 
-    A failure with no result comes back as plain text: the global
-    htmx:responseError handler shows it as a toast, and no Confirm is offered.
+    A failure with no result comes back as plain text: the page shows it in
+    the window as is (#630), and no Confirm is offered.
     """
     try:
         rows, error = await auto_update.run(server_id, scope, dry_run=dry_run)
     except SSHCommandError as e:
         ref = _log_error_ref("podman auto-update failed", e)
-        return HTMLResponse(html.escape(e.stderr) if e.stderr else f"Auto-update failed (ref: {ref})", status_code=502)
+        return PlainTextResponse(e.stderr or f"Auto-update failed (ref: {ref})", status_code=502)
     except Exception as e:
         ref = _log_error_ref("podman auto-update failed", e)
-        return HTMLResponse(f"Auto-update failed (ref: {ref})", status_code=502)
+        return PlainTextResponse(f"Auto-update failed (ref: {ref})", status_code=502)
     return templates.TemplateResponse(request, "partials/auto_update.html", {
         "server_id": server_id,
         "scope": scope,
