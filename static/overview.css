@@ -11,28 +11,46 @@
 }
 
 .overview-content {
+  /* Spacing for this pane, scaled as one set by the UI density (#633). */
+  --overview-card-min: 24rem;
+  --overview-pad: 1.5rem;
+  --overview-section-gap: 1.5rem;
+  --overview-card-gap: 1rem;
+  --overview-tile-pad: 1.25rem 1.5rem;
+  --overview-header-pad: 0.875rem 1.25rem;
+  --overview-row-pad: 0.55rem 1.25rem;
+  --overview-name-size: 0.85rem;
   flex: 1;
-  padding: 1.5rem;
-  max-width: 1100px;
+  padding: var(--overview-pad);
   width: 100%;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: var(--overview-section-gap);
+}
+
+[data-density="compact"] .overview-content {
+  --overview-card-min: 18rem;
+  --overview-pad: 0.5rem;
+  --overview-section-gap: 0.75rem;
+  --overview-card-gap: 0.5rem;
+  --overview-tile-pad: 0.4rem 0.75rem;
+  --overview-header-pad: 0.4rem 0.75rem;
+  --overview-row-pad: 0.2rem 0.75rem;
+  --overview-name-size: 0.8rem;
 }
 
 /* Stat tiles row */
 .overview-stat-tiles {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+  gap: var(--overview-card-gap);
 }
 
 .overview-stat-tile {
   background-color: var(--bg-surface);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-raised);
-  padding: 1.25rem 1.5rem;
+  padding: var(--overview-tile-pad);
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
@@ -59,11 +77,21 @@
   color: var(--text-muted);
 }
 
-/* Per-server cards — 2-column grid so multiple servers sit side by side */
+/* Compact puts each figure on one line with its label */
+[data-density="compact"] .overview-stat-tile {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+[data-density="compact"] .overview-stat-value { font-size: 1.25rem; }
+
+/* Per-server cards — as many per row as fit, stretched to fill it (#633).
+   min() lets a card shrink with a window narrower than its minimum. */
 .overview-servers {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--overview-card-min)), 1fr));
+  gap: var(--overview-card-gap);
   align-items: start;
 }
 
@@ -78,11 +106,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.875rem 1.25rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  padding: var(--overview-header-pad);
   border-bottom: 1px solid var(--border-color);
 }
 
 .overview-server-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--text-primary);
@@ -100,6 +132,7 @@
   padding: 0.2rem 0.55rem;
   border-radius: 999px;
   letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .overview-pill-running {
@@ -153,8 +186,9 @@
 .overview-container-row {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.55rem 1.25rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  padding: var(--overview-row-pad);
   border-bottom: 1px solid var(--border-color);
   transition: background-color 0.15s;
 }
@@ -167,9 +201,12 @@
   background-color: var(--bg-element);
 }
 
+/* With less than 8rem left for the name, the status moves to a second line */
 .overview-container-name {
-  flex: 1;
-  font-size: 0.85rem;
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--overview-name-size);
   color: var(--text-primary);
 }
 
@@ -183,6 +220,8 @@
   font-size: 0.8rem;
   font-style: italic;
 }
+
+[data-density="compact"] .overview-no-containers { padding: var(--overview-header-pad); }
 
 /* Empty state */
 .overview-empty {
