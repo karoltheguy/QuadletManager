@@ -1,7 +1,7 @@
 """Unit actions: systemctl, pods, auto-update and image updates."""
 
+import contextlib
 import html
-import logging
 import shlex
 from typing import Any
 from urllib.parse import urlencode
@@ -17,7 +17,6 @@ from api.responses import (
     _log_error_ref,
 )
 from api.templating import templates
-from core.log_safety import log_safe
 from services import auto_update
 from services.container_events import record_container_event
 from services.image_update import container_image, pull_image, pullable
@@ -32,11 +31,10 @@ from services.systemd_manager import (
     systemctl_action,
 )
 
-logger = logging.getLogger("quadlet-manager.units")
-
 router = APIRouter()
 
 PERMISSION_DENIED = "Permission denied"
+ACTION_SENT_NO_STATUS = "The action was sent, but the status could not be read"
 
 
 async def _unit_access_refusal(server_id: int, unit: str, scope: str, role: str) -> HTMLResponse | None:
@@ -82,10 +80,8 @@ async def _status_response(server_id: int, unit: str, scope: str, failure: str =
 async def _run_action(server_id: int, action: str, unit: str, scope: str) -> None:
     """Start, stop or restart a unit. A slow job is not a failure: systemd
     carries on with it, and the status that follows shows how it goes (#651)."""
-    try:
+    with contextlib.suppress(SSHTimeoutError):  # execute_command has logged it
         await systemctl_action(server_id, action, unit, scope)
-    except SSHTimeoutError:
-        logger.info("%s of %s on server %s is still in progress", action, log_safe(unit), server_id)
 
 
 @router.get("/api/systemctl/status/{server_id}", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
@@ -129,7 +125,7 @@ async def api_systemctl_post(
         ref = _log_error_ref(f"Systemctl action '{action}' failed", e)
         return HTMLResponse(f"Action failed (ref: {ref})", status_code=500)
 
-    return await _status_response(server_id, unit, scope, f"The {action} was sent, but the status could not be read")
+    return await _status_response(server_id, unit, scope, ACTION_SENT_NO_STATUS)
 
 AUTO_UPDATE_RESPONSES: dict[int | str, dict[str, Any]] = {
     **AUTH_REDIRECT_RESPONSES,
@@ -278,4 +274,4 @@ async def api_pod_action(
         ref = _log_error_ref(f"Pod action '{action}' failed", e)
         return HTMLResponse(f"Pod action failed (ref: {ref})", status_code=500)
 
-    return await _status_response(server_id, unit_name, scope, f"The {action} was sent, but the status could not be read")
+    return await _status_response(server_id, unit_name, scope, ACTION_SENT_NO_STATUS)

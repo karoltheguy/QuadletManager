@@ -118,12 +118,12 @@ if ('Notification' in window && Notification.permission !== 'granted' && Notific
 }
 
 
-const TRANSITIONAL_STATES = ['activating', 'deactivating', 'reloading'];
+const TRANSITIONAL_STATES = new Set(['activating', 'deactivating', 'reloading']);
 
 function scheduleStartupCheck(watchId, start) {
     Reflect.set(pendingStarts, watchId, start);
     start.timer = setTimeout(function() {
-        checkQuadletStartup(watchId, start);
+        void checkQuadletStartup(watchId, start);
     }, 5000);
 }
 
@@ -158,7 +158,7 @@ async function checkQuadletStartup(watchId, start) {
     // Stopped, or started again, while the answer was on its way.
     if (Reflect.get(pendingStarts, watchId) !== start) return;
 
-    if (TRANSITIONAL_STATES.includes(state)) {
+    if (TRANSITIONAL_STATES.has(state)) {
         scheduleStartupCheck(watchId, start);
         return;
     }
