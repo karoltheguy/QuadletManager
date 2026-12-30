@@ -1025,8 +1025,8 @@ flowchart TD
 |--------|------|-------------|
 | GET | `/api/systemctl/status/{server_id}` | Get unit status |
 | POST | `/api/systemctl/{server_id}` | Execute action (start/stop/restart) |
-| GET | `/api/auto-update/{server_id}/preview` | `podman auto-update --dry-run` for one scope; returns the confirm modal (#519) |
-| POST | `/api/auto-update/{server_id}` | `podman auto-update` for one scope; podman restarts and rolls back units itself (#519) |
+| GET | `/api/auto-update/{server_id}/preview` | `podman auto-update --dry-run` for one scope; returns the results and the update button. The page opens the window itself, before asking (`static/modules/auto_update.js`, #630) |
+| POST | `/api/auto-update/{server_id}` | `podman auto-update` for one scope; podman restarts and rolls back units itself (#519). An error with no results is plain text, shown in the window |
 | POST | `/api/update-image/{server_id}` | Pull the latest image of a `.container` quadlet, then restart its unit (#518) |
 | POST | `/api/pod-action/{server_id}` | Execute pod action (`podman pod start/stop/restart`) |
 

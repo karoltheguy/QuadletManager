@@ -176,11 +176,27 @@ def test_run_updates_without_restarting_anything_itself(remote):
     assert "web.service" in response.text and "true" in response.text
 
 
-def test_run_result_replaces_the_confirm_so_it_cannot_run_twice(remote):
+def test_run_result_offers_no_second_run(remote):
     remote.stdout = _json(_row("web.service", "true"))
-    html = _run().text
-    assert 'id="auto-update-actions"' in html and 'hx-swap-oob="true"' in html
-    assert "hx-post" not in html
+    assert "hx-post" not in _run().text
+
+
+@pytest.mark.parametrize("call", [_preview, _run])
+def test_answers_only_fill_the_window_that_asked(remote, call):
+    """An out-of-band swap could land in a window opened later for another scope (#630)."""
+    remote.stdout = _json(_row("web.service", "pending"))
+    html = call().text
+    assert "hx-swap-oob" not in html
+    assert "modal-overlay" not in html
+
+
+@pytest.mark.parametrize("call", [_preview, _run])
+def test_podman_errors_are_sent_as_plain_text(remote, call):
+    """The window shows the text as is, so escaping it would garble the quotes (#630)."""
+    remote.error = SSHCommandError("failed", exit_status=125, stderr='pinging "quay.io": <timeout>')
+    response = call()
+    assert response.headers["content-type"].startswith("text/plain")
+    assert response.text == 'pinging "quay.io": <timeout>'
 
 
 def test_run_shows_per_unit_results_when_podman_exits_non_zero(remote):
@@ -228,9 +244,9 @@ def _tree(role):
 def test_editor_gets_an_auto_update_icon_on_each_scope_header():
     html = _tree("editor")
     for scope in ("global", "user"):
-        assert f'hx-get="/api/auto-update/1/preview?scope={scope}"' in html
+        assert f'data-action="open-auto-update" data-server-id="1" data-scope="{scope}"' in html
     assert html.count('class="scope-auto-update-btn"') == 2
 
 
 def test_viewer_gets_no_auto_update_icon():
-    assert "/api/auto-update/" not in _tree("viewer")
+    assert "auto-update" not in _tree("viewer")

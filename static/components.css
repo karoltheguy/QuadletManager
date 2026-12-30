@@ -458,6 +458,11 @@ ul { list-style: none; }
 .auto-update-rolled-back td,
 .auto-update-error { color: var(--danger); }
 
+/* Waiting for podman (#630): the hourglass and its Close button stand in for the results */
+.modal-overlay:not(.is-waiting) .auto-update-hourglass,
+.modal-overlay:not(.is-waiting) .auto-update-waiting-actions,
+.modal-overlay.is-waiting #auto-update-body { display: none; }
+
 /* Light-theme status dot tweaks — the default glow is too hot on light bg */
 :root[data-theme="light"] .status-dot.dot-running {
     box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15);
