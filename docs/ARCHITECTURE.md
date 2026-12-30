@@ -817,7 +817,7 @@ Every event is deliberately broadcast to **every** connected client, including `
 ### Browser Notifications
 
 The frontend leverages the native HTML5 Notification API to alert users of state changes even when the dashboard tab is in the background:
-- **Action Watches**: When a user triggers `start`, `restart`, or `save`, the frontend tracks the action and checks the next SSE update. It emits a success toast or dynamically fetches `systemctl status` to extract and display the specific failure reason.
+- **Action Watches**: When a user triggers `start`, `restart`, or `save`, the frontend reads the unit's status 5 seconds later and notifies success or failure from its `X-Unit-State` header. While the unit is still changing state, for example downloading its image, it looks again every 5 seconds instead (#651).
 - **Spontaneous Failures**: By diffing the set of running containers on every SSE `stats_update`, the application alerts the user globally if a quadlet stops or fails unexpectedly without manual intervention.
 
 ### WebSocket (Logs)
@@ -1029,6 +1029,8 @@ flowchart TD
 | POST | `/api/auto-update/{server_id}` | `podman auto-update` for one scope; podman restarts and rolls back units itself (#519) |
 | POST | `/api/update-image/{server_id}` | Pull the latest image of a `.container` quadlet, then restart its unit (#518) |
 | POST | `/api/pod-action/{server_id}` | Execute pod action (`podman pod start/stop/restart`) |
+
+Every answer that shows a unit's status goes through `render_status` in [`api/routers/units.py`](../api/routers/units.py) (#651). It escapes the text, because `systemctl status` ends with the container's own log lines. While the unit is starting or stopping, or a save is still restarting it, the text polls itself every 2 seconds and stops at the first settled state. Actions wait 10 seconds (`ACTION_TIMEOUT`) and then answer with that live status, since systemd carries on with the job.
 
 ### Monitoring & Events Endpoints
 

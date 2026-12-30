@@ -62,7 +62,7 @@ class _Remote:
     def __init__(self, content=CONTAINER, pull_error=None):
         self.content, self.pull_error, self.calls = content, pull_error, []
 
-    async def __call__(self, server_id, command, use_sudo=False, timeout=30.0):
+    async def __call__(self, server_id, command, use_sudo=False, timeout=30.0, **_options):
         self.calls.append((command, use_sudo, timeout))
         if command.startswith("cat "):
             return self.content

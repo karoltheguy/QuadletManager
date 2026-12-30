@@ -1,0 +1,16 @@
+# A container that stays "activating" for longer than the app waits for
+# `systemctl start` (services/systemd_manager.ACTION_TIMEOUT), the way a first
+# start does while podman downloads the image. See e2e-sleep.container for the
+# e2e- prefix, RunInit and the trap.
+[Unit]
+Description=QuadletManager e2e slow-starting container
+
+[Container]
+ContainerName=e2e-slow-start
+Image=quay.io/quay/busybox:latest
+Exec=sh -c 'trap "exit 0" TERM; sleep 86400 & wait'
+RunInit=yes
+
+[Service]
+ExecStartPre=/bin/sleep 14
+Restart=no
