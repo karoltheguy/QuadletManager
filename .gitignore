@@ -18,6 +18,7 @@ static/vendor/
 .agents/
 .claude/
 .vscode/
+.devcontainer/
 # Added by ggshield
 .cache_ggshield
 
