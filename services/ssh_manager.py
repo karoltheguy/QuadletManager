@@ -284,7 +284,7 @@ class SSHConnectionPool:
 
     async def execute_command(
         self, server_id: int, command: str, use_sudo: bool = False, timeout: float = 30.0,
-        *, stdin: str | None = None,
+        *, stdin: str | None = None, ok_exit_statuses: frozenset[int] = frozenset(),
     ) -> str:
         """Execute a command, prepending sudo if requested.
 
@@ -296,6 +296,8 @@ class SSHConnectionPool:
             for payloads that may hold secrets: argv is world-readable in
             /proc on the remote host, and the command is logged on failure.
             It is sent again if the connection drops and the command is retried.
+        :param ok_exit_statuses: Non-zero exit statuses that are a normal
+            answer rather than a failure; stdout is returned for them.
         :return: The stdout of the command on success.
         """
         if use_sudo:
@@ -307,6 +309,8 @@ class SSHConnectionPool:
                 try:
                     return await self._run_with_reconnect(conn, command, server_id, stdin)
                 except asyncssh.ProcessError as exc:
+                    if exc.exit_status in ok_exit_statuses:
+                        return exc.stdout
                     # Covers the retry too: a non-zero exit there is the same failure (#596).
                     logger.exception(f"Command '{log_safe(command)}' failed on server {server_id}: {exc.stderr}")
                     raise SSHCommandError(

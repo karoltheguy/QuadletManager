@@ -1,8 +1,10 @@
 """Unit actions: systemctl, pods, auto-update and image updates."""
 
 import html
+import logging
 import shlex
 from typing import Any
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
@@ -15,13 +17,22 @@ from api.responses import (
     _log_error_ref,
 )
 from api.templating import templates
+from core.log_safety import log_safe
 from services import auto_update
 from services.container_events import record_container_event
 from services.image_update import container_image, pull_image, pullable
 from services.quadlet_naming import base_name_of, quadlet_type_of, unit_name_for
 from services.remote_fs import ensure_within_quadlet_dir, is_global_scope
-from services.ssh_manager import SSHCommandError, pool
-from services.systemd_manager import VALID_SCOPES, is_managed_unit, systemctl_action
+from services.ssh_manager import SSHCommandError, SSHTimeoutError, pool
+from services.systemd_manager import (
+    TRANSITIONAL_STATES,
+    VALID_SCOPES,
+    current_state,
+    is_managed_unit,
+    systemctl_action,
+)
+
+logger = logging.getLogger("quadlet-manager.units")
 
 router = APIRouter()
 
@@ -41,22 +52,48 @@ async def _unit_access_refusal(server_id: int, unit: str, scope: str, role: str)
     return None
 
 
+def render_status(server_id: int, unit: str, scope: str, output: str) -> HTMLResponse:
+    """Render `systemctl status` output for #systemd-status (#651).
+
+    It ends with the container's own log lines, so it is always escaped. While
+    the unit is changing state the text carries its own poll, which ends with
+    the element: at the first settled answer, or when another file is opened.
+    """
+    state = current_state(server_id, unit, scope, output)
+    body = html.escape(output)
+    if state in TRANSITIONAL_STATES:
+        url = f"/api/systemctl/status/{server_id}?{urlencode({'unit': unit, 'scope': scope})}"
+        body = f'<div hx-get="{html.escape(url)}" hx-trigger="every 2s" hx-target="#systemd-status">{body}</div>'
+    return HTMLResponse(body, headers={"X-Unit-State": state} if state else None)
+
+
+async def _status_response(server_id: int, unit: str, scope: str, failure: str = "Failed to get status") -> HTMLResponse:
+    """Read a unit's status; `failure` is the message if it can't be read."""
+    try:
+        return render_status(server_id, unit, scope, await systemctl_action(server_id, "status", unit, scope))
+    except Exception as e:
+        # 4: no such unit, which systemctl says on stderr.
+        if isinstance(e, SSHCommandError) and e.exit_status == 4 and e.stderr:
+            return HTMLResponse(html.escape(e.stderr))
+        ref = _log_error_ref("Error fetching systemctl status", e)
+        return HTMLResponse(f"{failure} (ref: {ref})")
+
+
+async def _run_action(server_id: int, action: str, unit: str, scope: str) -> None:
+    """Start, stop or restart a unit. A slow job is not a failure: systemd
+    carries on with it, and the status that follows shows how it goes (#651)."""
+    try:
+        await systemctl_action(server_id, action, unit, scope)
+    except SSHTimeoutError:
+        logger.info("%s of %s on server %s is still in progress", action, log_safe(unit), server_id)
+
+
 @router.get("/api/systemctl/status/{server_id}", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
 async def api_systemctl_status(server_id: int, unit: str, scope: str, role: str = Depends(get_current_user_role)):
     refusal = await _unit_access_refusal(server_id, unit, scope, role)
     if refusal is not None:
         return refusal
-    try:
-        output = await systemctl_action(server_id, "status", unit, scope)
-        return HTMLResponse(output)
-    except SSHCommandError as e:
-        if e.exit_status in (3, 4) and e.stderr:
-            return HTMLResponse(e.stderr)
-        ref = _log_error_ref("Error fetching systemctl status", e)
-        return HTMLResponse(f"Failed to get status (ref: {ref})")
-    except Exception as e:
-        ref = _log_error_ref("Error fetching systemctl status", e)
-        return HTMLResponse(f"Failed to get status (ref: {ref})")
+    return await _status_response(server_id, unit, scope)
 
 @router.post("/api/systemctl/{server_id}", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
 async def api_systemctl_post(
@@ -72,9 +109,11 @@ async def api_systemctl_post(
     refusal = await _unit_access_refusal(server_id, unit, scope, role)
     if refusal is not None:
         return refusal
+    if action == "status":
+        return await _status_response(server_id, unit, scope)
 
     try:
-        await systemctl_action(server_id, action, unit, scope)
+        await _run_action(server_id, action, unit, scope)
 
         # Record event for start/stop/restart actions
         if action in ("start", "stop", "restart"):
@@ -90,14 +129,7 @@ async def api_systemctl_post(
         ref = _log_error_ref(f"Systemctl action '{action}' failed", e)
         return HTMLResponse(f"Action failed (ref: {ref})", status_code=500)
 
-    try:
-        output = await systemctl_action(server_id, "status", unit, scope)
-        return HTMLResponse(output)
-    except SSHCommandError as e:
-        # systemctl status exits 3 for an inactive unit, so a failure here
-        # doesn't mean the action above failed; #336 owns the root cause.
-        ref = _log_error_ref(f"Error fetching systemctl status after '{action}'", e)
-        return HTMLResponse(f"Action completed but status could not be read (ref: {ref})")
+    return await _status_response(server_id, unit, scope, f"The {action} was sent, but the status could not be read")
 
 AUTO_UPDATE_RESPONSES: dict[int | str, dict[str, Any]] = {
     **AUTH_REDIRECT_RESPONSES,
@@ -195,7 +227,7 @@ async def api_update_image(
         if not pullable(image):
             return HTMLResponse("This container has no image to pull", status_code=400)
         await pull_image(server_id, image, scope)
-        await systemctl_action(server_id, "restart", unit, scope)
+        await _run_action(server_id, "restart", unit, scope)
         session = await _get_session(request)
         await record_container_event(
             server_id, base_name_of(unit), "restart",
@@ -209,11 +241,7 @@ async def api_update_image(
         ref = _log_error_ref("Image update failed", e)
         return HTMLResponse(f"Update failed (ref: {ref})", status_code=500)
 
-    try:
-        return HTMLResponse(await systemctl_action(server_id, "status", unit, scope))
-    except SSHCommandError as e:
-        ref = _log_error_ref("Error fetching systemctl status after image update", e)
-        return HTMLResponse(f"Updated, but status could not be read (ref: {ref})")
+    return await _status_response(server_id, unit, scope, "Updated, but the status could not be read")
 
 
 @router.post("/api/pod-action/{server_id}", response_class=HTMLResponse, responses=AUTH_REDIRECT_RESPONSES)
@@ -234,7 +262,7 @@ async def api_pod_action(
     unit_name = unit_name_for(f"{pod_name}.pod")
 
     try:
-        output = await systemctl_action(server_id, action, unit_name, scope)
+        await _run_action(server_id, action, unit_name, scope)
 
         # Every action the allowlist above admits mutates the pod, so all of
         # them are recorded. Unlike /api/systemctl, this route has no
@@ -242,8 +270,6 @@ async def api_pod_action(
         session = await _get_session(request)
         username = session["username"]
         await record_container_event(server_id, pod_name, action, triggered_by=username)
-
-        return HTMLResponse(output)
     except SSHCommandError as e:
         ref = _log_error_ref(f"Pod action '{action}' failed", e)
         message = html.escape(e.stderr) if e.stderr else f"Pod action failed (ref: {ref})"
@@ -251,3 +277,5 @@ async def api_pod_action(
     except Exception as e:
         ref = _log_error_ref(f"Pod action '{action}' failed", e)
         return HTMLResponse(f"Pod action failed (ref: {ref})", status_code=500)
+
+    return await _status_response(server_id, unit_name, scope, f"The {action} was sent, but the status could not be read")

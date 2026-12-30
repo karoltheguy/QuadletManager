@@ -118,40 +118,55 @@ if ('Notification' in window && Notification.permission !== 'granted' && Notific
 }
 
 
-function checkQuadletStartup(watchId, stem, serverId, unitName, scope) {
+const TRANSITIONAL_STATES = ['activating', 'deactivating', 'reloading'];
+
+function scheduleStartupCheck(watchId, start) {
+    Reflect.set(pendingStarts, watchId, start);
+    start.timer = setTimeout(function() {
+        checkQuadletStartup(watchId, start);
+    }, 5000);
+}
+
+function cancelStartupCheck(watchId) {
+    const pending = Reflect.get(pendingStarts, watchId);
+    if (pending) clearTimeout(pending.timer);
     Reflect.deleteProperty(pendingStarts, watchId);
-    
-    const running = Reflect.get(runningContainersBySid, serverId) || new Set();
-    let isRunning = false;
-    running.forEach(function(name) {
-        if (name.includes(stem) || stem.includes(name)) {
-            isRunning = true;
-        }
-    });
-    
-    if (isRunning) {
-        sendNotification('Success', 'Quadlet ' + stem + ' started successfully');
+}
+
+// The line of a `systemctl status` answer that says what went wrong.
+function startupError(html) {
+    const doc = new window.DOMParser().parseFromString(html, 'text/html');
+    const lines = doc.body.textContent.split('\n').map(function(line) { return line.trim(); });
+    return lines.find(function(line) {
+        return line.includes('Failed') || line.includes('failed with') || line.includes('error');
+    }) || 'Unknown error';
+}
+
+// Notify how a start ended. While systemd is still at it, for example
+// downloading the image, look again later instead (#651).
+async function checkQuadletStartup(watchId, start) {
+    const statusUrl = '/api/systemctl/status/' + start.serverId + '?unit=' + encodeURIComponent(start.unit) + '&scope=' + encodeURIComponent(start.scope);
+    let state = null;
+    let error = '';
+    try {
+        const response = await fetch(statusUrl);
+        state = response.headers.get('X-Unit-State');
+        error = ' with error ' + startupError(await response.text());
+    } catch {
+        error = ' to start';
+    }
+    // Stopped, or started again, while the answer was on its way.
+    if (Reflect.get(pendingStarts, watchId) !== start) return;
+
+    if (TRANSITIONAL_STATES.includes(state)) {
+        scheduleStartupCheck(watchId, start);
+        return;
+    }
+    Reflect.deleteProperty(pendingStarts, watchId);
+    if (state === 'active') {
+        sendNotification('Success', 'Quadlet ' + start.stem + ' started successfully');
     } else {
-        // Fetch status HTML to extract the error message
-        const statusUrl = '/api/systemctl/status/' + serverId + '?unit=' + encodeURIComponent(unitName) + '&scope=' + encodeURIComponent(scope);
-        fetch(statusUrl)
-            .then(function(res) { return res.text(); })
-            .then(function(html) {
-                const doc = new window.DOMParser().parseFromString(html, 'text/html');
-                const lines = doc.body.textContent.split('\n');
-                let errorMsg = 'Unknown error';
-                for (const line of lines) {
-                    const trimmed = line.trim();
-                    if (trimmed.includes('Failed') || trimmed.includes('failed with') || trimmed.includes('error')) {
-                        errorMsg = trimmed;
-                        break;
-                    }
-                }
-                sendNotification('Error', 'Quadlet ' + stem + ' failed with error ' + errorMsg);
-            })
-            .catch(function() {
-                sendNotification('Error', 'Quadlet ' + stem + ' failed to start');
-            });
+        sendNotification('Error', 'Quadlet ' + start.stem + ' failed' + error);
     }
 }
 
@@ -186,18 +201,11 @@ document.body.addEventListener('htmx:beforeRequest', function(evt) {
         
         if (action === 'stop') {
             manualStops.add(watchId);
+            cancelStartupCheck(watchId);
         } else if (action === 'start' || action === 'restart') {
             manualStops.delete(watchId);
-            const pending = Reflect.get(pendingStarts, watchId);
-            if (pending) clearTimeout(pending.timer);
-            Reflect.set(pendingStarts, watchId, {
-                unit: unitName,
-                serverId: serverId,
-                scope: scope,
-                timer: setTimeout(function() {
-                    checkQuadletStartup(watchId, stem, serverId, unitName, scope);
-                }, 5000)
-            });
+            cancelStartupCheck(watchId);
+            scheduleStartupCheck(watchId, { stem, unit: unitName, serverId, scope });
         }
     }
 });

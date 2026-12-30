@@ -1,6 +1,7 @@
 import logging
 import re
 import shlex
+from collections import Counter
 from core.database import get_db_connection
 from services.quadlet_naming import unit_name_for
 from services.ssh_manager import pool
@@ -21,6 +22,30 @@ VALID_SCOPES = frozenset({"global", "user"})
 # delegates, etc.).  Without this the command either hangs or silently
 # returns nothing.
 ROOTLESS_ENV_PREFIX = 'XDG_RUNTIME_DIR=/run/user/$(id -u)'
+
+# How long to wait for a start, stop or restart. systemd carries on with the job
+# after that, so a slow one (an image download) is followed through its status.
+ACTION_TIMEOUT = 10.0
+
+# `systemctl status` exits 3 for any unit that isn't active, starting ones included.
+STATUS_NOT_ACTIVE = 3
+
+# The allowed systemctl actions, and how execute_command runs each one.
+_ACTION_OPTIONS = {
+    "start": {"timeout": ACTION_TIMEOUT},
+    "stop": {"timeout": ACTION_TIMEOUT},
+    "restart": {"timeout": ACTION_TIMEOUT},
+    "status": {"ok_exit_statuses": frozenset({STATUS_NOT_ACTIVE})},
+    "daemon-reload": {},
+}
+
+TRANSITIONAL_STATES = frozenset({"activating", "deactivating", "reloading"})
+
+_ACTIVE_LINE_RE = re.compile(r"\s*Active: (\S+)(?: \(([^)]*)\))?")
+
+# Restarts started by a save, by (server_id, unit, scope). A count, because two
+# quick saves overlap.
+_restarts_in_progress: Counter[tuple[int, str, str]] = Counter()
 
 _UNIT_SHOW_PROPERTIES = "Id,LoadState,ActiveState,SubState,NRestarts"
 
@@ -106,10 +131,38 @@ async def fetch_unit_states(server_id: int, unit_names: list[str], scope: str = 
     return parse_systemctl_show(stdout)
 
 
+def parse_active_state(status_output: str) -> str | None:
+    """Read systemd's ActiveState from the header of `systemctl status` output.
+
+    Only the header counts: log lines follow it after a blank line, and a
+    container writes those. A crash loop is reported as failed, since systemd
+    calls the pause between two attempts "activating".
+    """
+    for line in status_output.splitlines():
+        if not line.strip():
+            break
+        match = _ACTIVE_LINE_RE.match(line)
+        if match:
+            state, sub_state = match.groups()
+            return "failed" if sub_state == "auto-restart" else state
+    return None
+
+
+def current_state(server_id: int, unit_name: str, scope: str, status_output: str) -> str | None:
+    """The unit's state, or "activating" while a save is still restarting it."""
+    if _restarts_in_progress[(server_id, unit_name, scope)]:
+        return "activating"
+    return parse_active_state(status_output)
+
+
 async def systemctl_action(server_id: int, action: str, unit_name: str, scope: str = 'global', allow_failure: bool = False):
     """Execute a systemctl action (start, stop, restart, status) on a unit.
 
     Applies user-level systemctl if scope is 'user', otherwise global.
+
+    A start, stop or restart that outlasts ACTION_TIMEOUT raises SSHTimeoutError,
+    but systemd still finishes the job. `status` returns its text for a unit that
+    isn't active too.
 
     :param server_id: The server ID.
     :param action: The action (start, stop, restart, status, daemon-reload).
@@ -122,8 +175,7 @@ async def systemctl_action(server_id: int, action: str, unit_name: str, scope: s
                        don't want a restart hiccup to show as a save failure.
                        Defaults to False.
     """
-    allowed_actions = ['start', 'stop', 'restart', 'status', 'daemon-reload']
-    if action not in allowed_actions:
+    if action not in _ACTION_OPTIONS:
         raise ValueError(f"Invalid systemctl action: {action}")
     # Anything but 'user' would otherwise fall through to sudo.
     if scope not in VALID_SCOPES:
@@ -142,7 +194,7 @@ async def systemctl_action(server_id: int, action: str, unit_name: str, scope: s
 
     try:
         logger.info(f"Running '{cmd}' on server_id={server_id} (sudo={use_sudo})")
-        return await pool.execute_command(server_id, cmd, use_sudo=use_sudo)
+        return await pool.execute_command(server_id, cmd, use_sudo=use_sudo, **_ACTION_OPTIONS[action])
     except Exception as e:
         if allow_failure:
             logger.warning(f"Systemctl action '{action}' finished with non-zero exit (allow_failure=True): {e}")
@@ -179,5 +231,12 @@ async def reload_and_restart(server_id: int, unit_name: str, scope: str = 'globa
     as a warning instead of raising an exception that masks the successful
     file save.
     """
-    await systemctl_action(server_id, 'daemon-reload', "", scope=scope, allow_failure=True)
-    await systemctl_action(server_id, 'restart', unit_name, scope=scope, allow_failure=True)
+    key = (server_id, unit_name, scope)
+    _restarts_in_progress[key] += 1
+    try:
+        await systemctl_action(server_id, 'daemon-reload', "", scope=scope, allow_failure=True)
+        await systemctl_action(server_id, 'restart', unit_name, scope=scope, allow_failure=True)
+    finally:
+        _restarts_in_progress[key] -= 1
+        if not _restarts_in_progress[key]:
+            del _restarts_in_progress[key]
