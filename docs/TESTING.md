@@ -190,6 +190,7 @@ that are read in one place (`tests/podman/conftest.py`) and mirrored by
 | `QM_PODMAN_HOST` | `localhost:2223` | `host:port`, used as `servers.ip_address` |
 | `QM_PODMAN_USER` | `editor` | `servers.ssh_user` |
 | `QM_PODMAN_KEY` | `.cache/test-ssh/id_ed25519` | key to encrypt into `ssh_keys` |
+| `QM_PODMAN_SECOND_HOST` | unset | `host:port` of a second host that accepts the same key; the transfer test is skipped without it (#532) |
 | `QM_PODMAN_FORCE` | unset | remove leftovers from a crashed run instead of reporting them |
 | `QM_APP_URL` | `http://localhost:8000` | where the browser journey finds the app |
 

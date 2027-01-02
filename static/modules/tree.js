@@ -7,6 +7,7 @@
 import { state, lastStatsPerServer, runningContainersBySid } from '@qm/state';
 import { unitNameFor } from '@qm/units';
 import { setupModalDismissal } from '@qm/modals';
+import { openTransfer } from '@qm/transfer';
 import { updateInspectorStatsCard, updateInspectorActivityLog } from '@qm/inspector';
 
 // ── Server Collapse ───────────────────────────────────────
@@ -198,7 +199,9 @@ export function applyStatusDots(serverId) {
 // ── File Deletion ─────────────────────────────────────────
 let _ctxMenu = null;
 
-export function showFileContextMenu(event, serverId, path, scope) {
+const TRANSFERABLE_TYPES = new Set(['container', 'pod']);
+
+export function showFileContextMenu(event, serverId, path, scope, canEdit) {
     event.preventDefault();
 
     if (_ctxMenu) _ctxMenu.remove();
@@ -260,6 +263,18 @@ export function showFileContextMenu(event, serverId, path, scope) {
         htmx.ajax('POST', '/api/systemctl/' + serverId + '?action=stop&unit=' + encodeURIComponent(unitName) + '&scope=' + encodeURIComponent(scope) + '&quadlet_type=' + encodeURIComponent(quadletType), { swap: 'none' });
     };
     _ctxMenu.appendChild(stopBtn);
+
+    if (canEdit && TRANSFERABLE_TYPES.has(quadletType)) {
+        const transferBtn = document.createElement('button');
+        transferBtn.className = 'context-menu-item';
+        transferBtn.textContent = 'Transfer to…';
+        transferBtn.onclick = function() {
+            _ctxMenu.remove();
+            _ctxMenu = null;
+            void openTransfer(serverId, path, scope);
+        };
+        _ctxMenu.appendChild(transferBtn);
+    }
 
     const deleteBtn = document.createElement('button');
     deleteBtn.className = 'context-menu-item context-menu-danger';

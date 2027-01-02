@@ -1,0 +1,15 @@
+{% if plan.missing %}
+<div class="transfer-note transfer-warning">
+    <p>Not on {{ plan.dest_name }}, so the unit may not load until you add them:</p>
+    <ul>{% for name in plan.missing %}<li><code>{{ name }}</code></li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if plan.references.volumes or plan.references.host_paths %}
+<div class="transfer-note">
+    <p>Data that is not copied:</p>
+    <ul>
+        {% for name in plan.references.volumes %}<li>Volume <code>{{ name }}</code></li>{% endfor %}
+        {% for name in plan.references.host_paths %}<li>Host path <code>{{ name }}</code></li>{% endfor %}
+    </ul>
+</div>
+{% endif %}

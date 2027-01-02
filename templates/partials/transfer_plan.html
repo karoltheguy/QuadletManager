@@ -1,0 +1,19 @@
+{# The checks for one destination, and the buttons they decide on. #}
+{% if error %}
+<p class="transfer-note transfer-error" role="alert">{{ error }}</p>
+{% elif plan %}
+<dl class="transfer-facts">
+    <dt>Goes to</dt><dd><code>{{ plan.dest_path }}</code></dd>
+    <dt>Afterwards</dt><dd>Loaded, not started</dd>
+</dl>
+{% if plan.exists %}
+<p class="transfer-note transfer-error" role="alert">{{ plan.file_name }} already exists on {{ plan.dest_name }}. Delete it there first, or choose another server.</p>
+{% elif plan.exists is none %}
+<p class="transfer-note transfer-warning">Could not check whether {{ plan.file_name }} already exists on {{ plan.dest_name }}. The quadlet folder may not exist there yet. Transfer checks again before it writes.</p>
+{% endif %}
+{% include "partials/transfer_warnings.html" %}
+{% endif %}
+<div class="flex justify-end space-x-2 mt-6">
+    <button type="button" class="btn btn-secondary" data-action="dismiss-modal">Cancel</button>
+    <button type="submit" class="btn btn-md btn-primary" {% if not plan or plan.exists %}disabled{% endif %}>Transfer</button>
+</div>

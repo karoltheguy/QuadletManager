@@ -11,6 +11,7 @@ from api.routers import (
     servers,
     snippets,
     themes,
+    transfer,
     units,
     users,
     websockets,
@@ -28,3 +29,4 @@ router.include_router(websockets.router)
 router.include_router(overview.router)
 router.include_router(units.router)
 router.include_router(quadlets.router)
+router.include_router(transfer.router)
