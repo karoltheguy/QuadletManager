@@ -1,7 +1,6 @@
 """Quadlet files: tree, open, save, validate, create, delete, and the embedded frames."""
 
 import asyncio
-import hashlib
 import logging
 import os
 import re
@@ -23,6 +22,7 @@ from core.database import get_db_connection
 from services.image_update import container_image, pullable
 from services.quadlet_naming import base_name_of, quadlet_type_of, unit_name_for
 from services.quadlet_parser import QuadletValidationError, validate_quadlet_syntax
+from services.quadlet_rows import record_quadlet_row
 from services.quadlet_validator import validate_remote
 from services.remote_fs import (
     ensure_within_quadlet_dir,
@@ -31,7 +31,6 @@ from services.remote_fs import (
     write_remote_file,
 )
 from services.ssh_manager import SSHCommandError, pool
-from services.sync_engine import parse_mtime
 from services.systemd_manager import fetch_unit_states, reload_and_restart
 
 logger = logging.getLogger("quadlet-manager.routes")
@@ -143,25 +142,6 @@ async def fetch_file(request: Request, server_id: int, path: str, scope: str, na
         logger.exception("Error fetching file")
         return HTMLResponse("<div class='text-red-500 p-4'>Failed to load file content</div>")
 
-async def _record_quadlet_row(server_id, file_path, scope, content, use_sudo) -> None:
-    """Keep the sync poller from flagging the app's own write as an external modification."""
-    stat_cmd = f"stat -c %Y {shlex.quote(file_path)}"
-    mtime_str = await pool.execute_command(server_id, stat_cmd, use_sudo=use_sudo)
-    new_mtime = parse_mtime(mtime_str)
-    content_hash = hashlib.sha256(content.encode()).hexdigest()
-
-    async with get_db_connection() as db:
-        await db.execute(
-            "INSERT INTO quadlets (server_id, file_path, scope, last_known_mtime, last_content_hash) "
-            "VALUES (?, ?, ?, ?, ?) "
-            "ON CONFLICT(server_id, file_path) DO UPDATE SET "
-            "last_known_mtime = excluded.last_known_mtime, "
-            "last_content_hash = excluded.last_content_hash",
-            (server_id, file_path, scope, new_mtime, content_hash)
-        )
-        await db.commit()
-
-
 @router.post("/api/save", response_class=HTMLResponse, responses=EDITOR_PATH_CONFINED_RESPONSES)
 async def save_file(
     request: Request,
@@ -192,7 +172,7 @@ async def save_file(
         await write_remote_file(server_id, file_path, content, use_sudo=use_sudo)
 
         try:
-            await _record_quadlet_row(server_id, file_path, scope, content, use_sudo)
+            await record_quadlet_row(server_id, file_path, scope, content, use_sudo)
         except Exception as ca_err:
             # Non-fatal: the save succeeded, collision avoidance is best-effort
             logger.warning(f"Collision avoidance update failed (save was OK): {ca_err}")
@@ -291,7 +271,7 @@ async def create_new_quadlet(
         await write_remote_file(server_id, file_path, content, use_sudo=use_sudo)
 
         try:
-            await _record_quadlet_row(server_id, file_path, scope, content, use_sudo)
+            await record_quadlet_row(server_id, file_path, scope, content, use_sudo)
         except Exception as e:
             logger.warning(f"Quadlet row bookkeeping failed (create was OK): {e}")
 

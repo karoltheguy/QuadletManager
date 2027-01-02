@@ -106,7 +106,7 @@ def _create(client, name, quadlet_type="container"):
          patch("api.routers.quadlets.quadlet_dir_for_scope", new_callable=AsyncMock,
                return_value="/home/q/.config/containers/systemd") as mock_dir, \
          patch("api.routers.quadlets.write_remote_file", new_callable=AsyncMock) as mock_write, \
-         patch("api.routers.quadlets._record_quadlet_row", new_callable=AsyncMock):
+         patch("api.routers.quadlets.record_quadlet_row", new_callable=AsyncMock):
         response = client.post(
             "/api/create",
             data={"server_id": 1, "scope": "user", "type": quadlet_type, "name": name},

@@ -10,6 +10,7 @@ import { showToast } from '@qm/toast';
 import { layoutEditor } from '@qm/editor_bridge';
 import { initModalDismissal, dismissModal } from '@qm/modals';
 import { openAutoUpdate, showAutoUpdateError, initAutoUpdate } from '@qm/auto_update';
+import { initTransfer } from '@qm/transfer';
 import { toggleServerEdit, initServerReorder, initServerListRetry } from '@qm/settings';
 import { openBottomPanel, toggleBottomPanel, toggleBottomPanelExpand, toggleBottomPanelMaximize,
          switchBottomTab, initResizableHandles, initPanel } from '@qm/panel';
@@ -471,7 +472,8 @@ document.addEventListener('input', function(e) {
 // preventDefault() and the pointer coordinates.
 const delegatedContextMenuActions = {
   'show-file-context-menu': function(elt, e) {
-    showFileContextMenu(e, elt.dataset.serverId, elt.dataset.path, elt.dataset.scope);
+    showFileContextMenu(e, elt.dataset.serverId, elt.dataset.path, elt.dataset.scope,
+                        elt.dataset.canEdit === '1');
   },
 };
 
@@ -542,6 +544,7 @@ initMemChart();
 initTerminal();
 initLogs();
 initTree();
+initTransfer();
 paintThemeSwatches();
 try {
     const storedLogSince = localStorage.getItem('qm-log-since-range');

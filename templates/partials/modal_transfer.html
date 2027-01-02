@@ -1,0 +1,38 @@
+<div id="transfer-modal" class="modal-overlay">
+    <div class="modal-content transfer-window" role="dialog" aria-labelledby="transfer-title">
+        <h2 id="transfer-title" class="panel-title mb-4">Transfer {{ file_name }}</h2>
+        <div id="transfer-body">
+        {% if destinations %}
+            <form hx-post="/api/transfer" hx-target="#transfer-body" hx-swap="innerHTML"
+                  hx-disabled-elt="#transfer-modal button">
+                <input type="hidden" name="source_server_id" value="{{ server_id }}">
+                <input type="hidden" name="path" value="{{ path }}">
+                <input type="hidden" name="scope" value="{{ scope }}">
+                <p class="text-sm mb-4">From <strong>{{ source_name }}</strong>, {{ scope }} scope. The file is copied; the original stays where it is.</p>
+                <p id="transfer-unsaved" class="transfer-note transfer-warning hidden">This file has unsaved changes in the editor. The saved version is what gets copied.</p>
+                <div class="form-group">
+                    <label class="form-label" for="transfer-dest">Destination server</label>
+                    <select name="dest_server_id" id="transfer-dest" class="form-control" required
+                            hx-get="/api/transfer/plan" hx-include="closest form" hx-trigger="change"
+                            hx-target="#transfer-plan" hx-swap="innerHTML" hx-sync="this:replace"
+                            hx-disabled-elt="#transfer-modal button[type=submit]">
+                        <option value="" selected disabled>Choose a server</option>
+                        {% for id, name in destinations %}
+                        <option value="{{ id }}">{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <p class="transfer-waiting text-muted text-sm" role="status"></p>
+                <div id="transfer-plan">
+                    {% include "partials/transfer_plan.html" %}
+                </div>
+            </form>
+        {% else %}
+            <p class="text-sm">No other server manages the {{ scope }} scope. Add one in Settings, or widen the scope filter of an existing server.</p>
+            <div class="flex justify-end space-x-2 mt-6">
+                <button type="button" class="btn btn-secondary" data-action="dismiss-modal">Close</button>
+            </div>
+        {% endif %}
+        </div>
+    </div>
+</div>

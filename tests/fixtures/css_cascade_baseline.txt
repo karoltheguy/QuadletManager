@@ -160,6 +160,7 @@
 .mb-4 { margin-bottom: 1rem; }
 .modal-content { padding: 1.5rem; width: 33%; background-color: var(--bg-surface); border: none; border-radius: var(--radius-lg); box-shadow: var(--shadow-raised); }
 .modal-content.modal-wide { width: min(56rem, calc(100vw - 2rem)); }
+.modal-content.transfer-window { width: min(34rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow-y: auto; }
 .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; z-index: 50; backdrop-filter: blur(4px); animation: fadeIn 0.2s ease-out; }
 .modal-overlay:not(.is-waiting) .auto-update-hourglass, .modal-overlay:not(.is-waiting) .auto-update-waiting-actions, .modal-overlay.is-waiting #auto-update-body { display: none; }
 .mode-pref-row { margin-bottom: 0.75rem; }
@@ -404,6 +405,17 @@
 .toast-success { color: var(--success); }
 .toast-warning { color: var(--warning); }
 .top-nav { display: flex; align-items: center; border-bottom: 1px solid var(--border-color); background-color: var(--bg-surface); border: none; border-radius: var(--radius-lg); box-shadow: var(--shadow-raised); height: 56px; padding: 0 1rem; margin-bottom: 1.25rem; flex-shrink: 0; }
+.transfer-error { color: var(--danger); }
+.transfer-facts dd { margin: 0; overflow-wrap: anywhere; }
+.transfer-facts dt { color: var(--text-muted); }
+.transfer-facts { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 1rem 0; font-size: 0.875rem; }
+.transfer-note p { margin: 0; }
+.transfer-note ul { margin: 0.25rem 0 0; padding-left: 1.25rem; list-style: disc; }
+.transfer-note { margin: 0 0 0.75rem; font-size: 0.875rem; overflow-wrap: anywhere; }
+.transfer-success { color: var(--success); }
+.transfer-warning { color: var(--warning); }
+.transfer-window .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.transfer-window:has(.htmx-request) #transfer-plan { opacity: 0.5; }
 .uppercase { text-transform: uppercase; letter-spacing: 0.05em; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .w-full { width: 100%; }

@@ -21,6 +21,7 @@
                     data-path="{{ file_info['path'] }}"
                     data-scope="{{ scope }}"
                     data-type="{{ file_info['name'].rsplit('.', 1)[-1]|lower }}"
+                    {% if user_role == 'editor' %}data-can-edit="1"{% endif %}
                     data-action="select-quadlet"
                     data-context-action="show-file-context-menu"
                     hx-get="/api/file/{{ server_id }}?path={{ file_info['path'] }}&scope={{ scope }}&name={{ file_info['name'] }}" hx-target="#editor-pane" hx-swap="outerHTML">

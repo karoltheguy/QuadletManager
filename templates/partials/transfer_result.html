@@ -1,0 +1,18 @@
+{% if error %}
+<p class="transfer-note transfer-error" role="alert">{{ error }}</p>
+{% else %}
+<p class="transfer-note transfer-success" role="status">Copied {{ plan.file_name }} to {{ plan.dest_name }}.</p>
+{% if result.check_failed %}
+<p class="transfer-note transfer-warning">The file is in place, but the systemd reload or status check failed. Reload systemd on {{ plan.dest_name }} before starting the unit.</p>
+{% elif result.is_template %}
+<p class="text-sm">This is a template. Start an instance of it to use it.</p>
+{% elif result.loaded %}
+<p class="text-sm"><code>{{ result.unit_name }}</code> is loaded and not started.</p>
+{% else %}
+<p class="transfer-note transfer-warning"><code>{{ result.unit_name }}</code> did not load. Open the file on {{ plan.dest_name }} and use Validate to see why.</p>
+{% endif %}
+{% include "partials/transfer_warnings.html" %}
+{% endif %}
+<div class="flex justify-end space-x-2 mt-6">
+    <button type="button" class="btn btn-secondary" data-action="dismiss-modal">Close</button>
+</div>

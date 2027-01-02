@@ -1014,6 +1014,9 @@ flowchart TD
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/api/modal/new` | Create Quadlet modal form (HTML partial) |
+| GET | `/api/modal/transfer` | "Transfer to..." window for a container or pod file, listing the servers that manage its scope (editors only, #532) |
+| GET | `/api/transfer/plan` | Checks one destination and writes nothing: target path, name already taken, missing quadlets, data that is not copied |
+| POST | `/api/transfer` | Plans again, copies the file, then reloads systemd on the destination; never overwrites a file it finds there and never starts the unit ([`services/quadlet_transfer.py`](../services/quadlet_transfer.py)) |
 | POST | `/api/save` | Save file content |
 | POST | `/api/validate/{server_id}` | Validate content via remote Quadlet dry-run (JSON) |
 | POST | `/api/create` | Create new quadlet |

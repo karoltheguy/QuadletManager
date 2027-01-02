@@ -8,7 +8,7 @@
 export function bindModalDismissal(modal) {
   // Close on ESC key
   const escHandler = function(e) {
-    if (e.key === 'Escape' || e.key === 'Esc') {
+    if ((e.key === 'Escape' || e.key === 'Esc') && !modal.dataset.busy) {
       modal.remove();
       document.removeEventListener('keydown', escHandler);
     }
@@ -17,7 +17,7 @@ export function bindModalDismissal(modal) {
 
   // Close on backdrop click (outside modal-content)
   modal.addEventListener('click', function(e) {
-    if (e.target === modal) {
+    if (e.target === modal && !modal.dataset.busy) {
       modal.remove();
       document.removeEventListener('keydown', escHandler);
     }
@@ -44,6 +44,6 @@ export function initModalDismissal() {
 // Dismiss the closest containing modal overlay.
 export function dismissModal(el) {
   const modal = el.closest('.modal-overlay');
-  if (modal) modal.remove();
+  if (modal && !modal.dataset.busy) modal.remove();
 }
 
